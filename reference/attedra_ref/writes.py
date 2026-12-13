@@ -51,7 +51,7 @@ from .stories import (Namer, StoryIntervals, all_stories, evaluate_story_in_view
 from .transitions import (Unit, directing_stories, expectation_unavailable, plan_transitions, unit_of_begin,
                           units_about, validate_transition_write)
 from .validate import validate_act, validate_definition, validate_values
-from .values import (compact, iter_refs, literal_equal, normalize, parse_compact,
+from .values import (check_numbers, compact, iter_refs, literal_equal, normalize, parse_compact,
                      parse_json_text, ref_item_ids, ref_triple, to_json_text)
 from .view import Frame, View, connection_active_at, connection_state, materialized_properties
 
@@ -118,6 +118,19 @@ class StoreResolver:
         return out
 
 
+def _check_base_references(value):
+    # Run before the replay shortcut. Triple equality would silently discard
+    # an option coordinate, even in a nested selector or Item definition.
+    for ref in iter_refs(value):
+        if ref.get("@ref") == "assertion" and "option" in ref:
+            raise WriteError("format_mismatch", "Base Session requires legacy triple references")
+
+
+def _check_ids(*ids):
+    if not all(isinstance(value, str) and value and "\x00" not in value for value in ids):
+        raise WriteError("10.2.4", "Coordinates must be nonempty text")
+
+
 class Writer:
     def __init__(self, store: Store) -> None:
         self.store = store
@@ -130,16 +143,27 @@ class Writer:
         return self.store.conn
 
     @contextmanager
-    def _tx(self, serializable: bool = False):
+    def _tx(self, serializable: bool = False, *, writing: bool = True):
         """One transaction per operation; confirmation of a removal runs at
         serializable isolation (8.5.4)."""
         conn = self.conn
-        if conn.info.transaction_status != 0:  # not idle: close a read's implicit transaction
-            conn.rollback()
+        # Ordinary nested writes use savepoints. A nested transaction cannot
+        # raise the isolation level for permanent removal.
+        if serializable and conn.info.transaction_status != 0:
+            raise WriteError("transaction_active", "Confirm removal on an idle connection")
         with conn.transaction():
             if serializable:
                 with conn.cursor() as cur:
                     cur.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+            elif writing and conn.execute("SHOW transaction_isolation").fetchone()[0] != "read committed":
+                # A table lock serializes writers but cannot refresh an older
+                # caller snapshot. A savepoint cannot change that isolation.
+                raise WriteError("isolation_not_supported", "Base writes require READ COMMITTED")
+            if writing:
+                # Validate against the previous writer's committed state. The
+                # unique keys alone cannot protect schedule ordinals, JSON
+                # dependencies or derived periods across different records.
+                conn.execute("LOCK TABLE items, connections, assertions IN SHARE ROW EXCLUSIVE MODE")
             self.store.no_jit()
             yield
 
@@ -167,8 +191,9 @@ class Writer:
             if not isinstance(definition, dict):
                 raise WriteError("10.2.4", "a definition must be a JSON object (2.1.2)")
         definition = {} if definition is None else definition
-        if not isinstance(item_id, str) or not item_id or not isinstance(kind, str) or not kind:
-            raise WriteError("10.2.4", "an Item needs a string id and kind (2.1.2)")
+        _check_ids(item_id, kind)
+        check_numbers(definition)
+        _check_base_references(definition)
         if label is not None and not isinstance(label, str):
             raise WriteError("10.2.4", "an Item's label is text (2.1.2)")
         with self._tx():
@@ -189,6 +214,7 @@ class Writer:
     # -- connections (8.6.1) --------------------------------------------------------------
 
     def connect(self, a: str, b: str, at: str) -> dict:
+        _check_ids(a, b)
         when = T.parse_instant(at)
         if when is None:
             raise WriteError("10.2.4", f"{at!r} is not an instant in a 4.2.1 form")
@@ -362,13 +388,18 @@ class Writer:
         values = parse_json_text(values_json)
         if not isinstance(values, dict):
             raise WriteError("10.2.4", "values must be a JSON object (2.3.1)")
+        _check_ids(item, context, source)
+        _check_base_references(values)
         values = normalize(values)
         rec_at = None
         if recorded_at is not None:
             i = T.parse_instant(recorded_at)
             if i is None:
                 raise WriteError("10.2.4", f"recorded_at {recorded_at!r} is not an instant")
-            rec_at = T.to_datetime(i)
+            try:
+                rec_at = T.to_datetime(i)
+            except OverflowError:
+                raise WriteError("10.2.4", "recorded_at is outside the supported UTC range") from None
         triple = (item, context, source)
         with self._tx():
             for x in triple:
@@ -530,13 +561,21 @@ class Writer:
     def _plan(self, target: str) -> dict:
         """The plan step: the complete set of dependents under 8.5.2, computed within the
         managed store, and the hash of everything examined."""
+        # Deleting a narrower selector must never silently delete the entire
+        # Assertion. A malformed or ambiguous compact address is not a plan.
+        refused = {"status": "refused", "reason": "unsupported_target", "dependents": []}
+        if not isinstance(target, str) or not target or "\x00" in target or "^support:" in target:
+            return refused
+        if "|" in target and (target.count("|") != 2 or "#" in target or
+                              not all(target.split("|")) or self.store.item_exists(target)):
+            return refused
         ref = parse_compact(target)
         if ref["@ref"] == "assertion":
             triple = ref_triple(ref)
             raw = self.store.get_assertion(triple)
             if raw is None:
                 return {"status": "refused", "reason": "not_found", "dependents": []}
-            deps = {compact(a.triple) for a in self.store.referencing_assertion(triple) if a.triple != triple}
+            deps = self.store.assertion_dependents(triple)
             if is_transition_record(raw.values):
                 # 8.5.2: a begin act, an end act or a revise is a recorded interpretation; the
                 # reads of its unit's standing read it, so its unit is a dependent under (c)
@@ -547,7 +586,9 @@ class Writer:
             rs, impact, missing = self._impact(triple, raw)
             deps |= impact
             digest = _digest(("A", triple, to_json_text(raw.values)), rs)
-            extended = carries_member(raw.values, DECLARED_REFERENCE_EXTENSION)
+            extended = self.store.blocking_extension(item=False)
+            if extended is None and carries_member(raw.values, DECLARED_REFERENCE_EXTENSION):
+                extended = DECLARED_REFERENCE_EXTENSION
             if missing is not None and not extended:
                 # 8.5.2(c), 10.3, README §2: the impact test examines a unit evaluated under an
                 # interpretation the reference does not have, so its dependency knowledge is
@@ -568,14 +609,13 @@ class Writer:
             # 10.4.4, 10.3: while any record in the store carries the declared extension, it may
             # reference this Item in a form discovery (2.4.5) does not find, so dependency
             # knowledge is incomplete and the plan is refused
-            extended = carries_member(it.definition, DECLARED_REFERENCE_EXTENSION) \
-                or self.store.declared_extension_in_store()
+            extended = self.store.blocking_extension(item=True)
         else:
             return {"status": "refused", "reason": "unsupported_target", "dependents": []}
         if extended:
             # 8.5.2(e), 10.4.4: a record carrying a declared non-standard-reference extension has
             # downstream impact by definition; any other dependents are listed with it
-            return {"status": "refused", "dependents": sorted(deps), "extension": DECLARED_REFERENCE_EXTENSION}
+            return {"status": "refused", "dependents": sorted(deps), "extension": extended}
         if deps:
             return {"status": "refused", "dependents": sorted(deps)}
         return {"status": "planned", "plan": _plan_id(target, digest)}
@@ -709,7 +749,7 @@ class Writer:
         return rs, deps, missing
 
     def plan_removal(self, target: str) -> dict:
-        with self._tx():
+        with self._tx(writing=False):
             res = self._plan(target)
         if res.get("status") == "planned":
             self.live_plans.add(res["plan"])
@@ -725,6 +765,7 @@ class Writer:
         with self._tx(serializable=True):
             again = self._plan(target)
             if again.get("status") != "planned" or _decode_plan(again["plan"])[1] != digest:
+                self.live_plans.discard(plan)
                 raise WriteError("plan_stale", "the target or its dependents changed since the plan; plan again (8.5.4)")
             ref = parse_compact(target)
             if ref["@ref"] == "assertion":

@@ -1,6 +1,6 @@
 # Conformance suite — fixture format and result shapes
 
-This file is the contract between the fixtures and any implementation run by `run.py`. The fixtures encode the outcomes the Attedra Specification 0.1.0 states. The result shapes below are this reference's own; the specification fixes what a result must contain, not its field names. A bare rule number, such as (9.2.1), refers to the specification.
+This file is the contract between the fixtures and any implementation run by `run.py`. This contract exercises the 0.2.0 base rules through the 0.1.0 triple interface. A missing fourth coordinate here means base. See [the option checks](OPTIONS.md) for native operations and limitations. The result shapes below are this reference's own; the specification fixes what a result must contain, not its field names. A bare rule number, such as (9.2.1), refers to the specification.
 
 ## 1. Fixture file
 
@@ -44,6 +44,8 @@ Steps run in order against a fresh, empty store. A write step may carry `"expect
 - `plan_removal`: one of
   - `{"status": "planned", "plan": "<id>"}`, when the target has no dependents;
   - `{"status": "refused", "dependents": [<refs>]}`, when it has dependents (8.5.3);
+  - `{"status": "refused", "reason": "unsupported_target", "dependents": []}` for selectors, malformed or ambiguous compact addresses and unsupported targets. A plan names a complete record.
+  - `{"status": "refused", "dependents": [<refs>], "extension": "@x-attedra-0.2.0"}` when opaque adapter evidence prevents dependency discovery (§5).
   - `{"status": "refused", "reason": "not_found", "dependents": []}`, when the target is not recorded;
   - `{"status": "refused", "reason": "interpretation_unavailable", "interpretation": <name>, "dependents": [<refs>]}`, when the impact test examines a unit evaluated under an interpretation the reference does not have (§5, *Unavailable interpretations*; 8.5.2, 10.3). `dependents` lists the dependents found otherwise;
   - `{"status": "refused", "dependents": [<refs>], "extension": "@x-fixture-refs"}`, when the target carries the declared extension (§5, *Declared extension*), or when the target is an Item and any record in the store carries it (10.4.4). `dependents` then lists any other dependents, and is empty when there are none.
@@ -53,7 +55,7 @@ Steps run in order against a fresh, empty store. A write step may carry `"expect
 
 **Dependents.** `dependents` is a set, listed sorted by compact form (§4). For 8.5.2(a) and (b) it lists the referencing record. For (c) it lists the record whose derived result would change: an Assertion whose occurrence time or distribution coverage changes, an expectation whose standing changes, or a story Item whose interval, standing or ending changes, including a story whose only detection is the target. For (d) it lists the Assertions, Items and Connections (`from->to`) that use or reference the Item. A begin act, end act or `revise` is never removable (8.5.2): its plan is refused, and `dependents` lists its unit's record under (c) (the story Item, or the expectation's compact reference without a selector), together with the records that reference it. A record that a begin act, an end act or a `revise` cites in `@period`, or a `revise` in `@basis`, lists that act among its dependents under (a) or (b).
 
-**Plan lifecycle.** A plan identifier is valid only in the session that issued it. Confirming or cancelling a plan ends it. A confirm revalidates the target and every record the impact test examined (8.5.2(c)); if any of them changed, the confirm fails `plan_stale` and the target is untouched. A confirm or cancel of a plan that the session did not issue, or has already confirmed or cancelled, fails `plan_unknown`. A step's `plan` is `"$name"`, a name bound by `as`; a `plan` that names no bound plan is passed as written, so that a fixture can present an identifier no session issued.
+**Plan lifecycle.** A plan identifier is valid only in the session that issued it. Confirming or cancelling a plan ends it. A confirm revalidates the target and every record the impact test examined (8.5.2(c)); if any of them changed, the confirm fails `plan_stale`, the plan ends and the target is untouched. A confirm or cancel of a plan that the session did not issue, or has already confirmed or cancelled, fails `plan_unknown`. A step's `plan` is `"$name"`, a name bound by `as`; a `plan` that names no bound plan is passed as written, so that a fixture can present an identifier no session issued.
 
 Instants are strings in spec 4.2.1 form. Items, contexts and sources are always created explicitly before they are referenced, except in a write step with `"expect_error": "10.2.2"`, whose Assertion coordinates or `connect` endpoints may name an Item that does not exist (2.3.2, 10.2.2).
 
@@ -263,7 +265,9 @@ Lists and counts:
 
 **`adjacency`.** `outgoing` and `incoming` are sorted and use the Connections active at the cutoff. With `history`, `"history": {"<from->to>": [{"state": "active" | "inactive", "from": instant, "to": instant | null}]}` has an entry for every Connection touching the Item that was created at or before the cutoff, active or not. Segments end at the cutoff: the last segment's `to` is `null`. `"history_ignored_acts": {"<from->to>": [refs]}` lists the lifecycle acts at or before the cutoff that changed nothing (8.6.6). It has a key only for Connections that have such acts, and is absent when none has.
 
-**Declared extension (fixtures only).** Under 10.4.4 the reference declares one extension: the member `@x-fixture-refs`, whose value is a list of Item id strings. That is a reference form other than 2.4.1–2.4.2. A record carrying it has downstream impact by definition (8.5.2(e)), so `plan_removal` of it is refused with `"extension": "@x-fixture-refs"` (§2). While any record carries it, `plan_removal` of any Item is refused in the same way, because dependency knowledge is incomplete (10.3, 10.4.4). Reads otherwise treat it as any extension member (10.4.2). The extension is listed with the reference's conformance claim (10.5.3).
+**Declared extension (fixtures only).** The fixture extension under 10.4.4 is the member `@x-fixture-refs`, whose value is a list of Item id strings. That is a reference form other than 2.4.1–2.4.2. A record carrying it has downstream impact by definition (8.5.2(e)), so `plan_removal` of it is refused with `"extension": "@x-fixture-refs"` (§2). While any record carries it, `plan_removal` of any Item is refused in the same way, because dependency knowledge is incomplete (10.3, 10.4.4). Reads otherwise treat it as any extension member (10.4.2).
+
+**Adapter evidence.** The legacy view uses the declared extension `@x-attedra-0.2.0` to retain serialized option evidence (§13.1). Both Item and Assertion references can be hidden inside that text. While any record carries it, the base Session refuses permanent removal with the extension name (§§10.3 and 10.4.4). Retain the complete native account for recovery.
 
 ## 6. Error codes
 
@@ -273,6 +277,8 @@ Lists and counts:
 | `10.2.2` … `10.2.9` | The validation rule that rejected the write. |
 | `duplicate_key` | An object with a duplicate key, in `values_json` or `definition_json` (5.1.1; reported under 10.2.4). |
 | `number_out_of_range` | A number outside 5.1.2 (10.2.4). |
+| `format_mismatch` | A base Session input contains a typed Assertion reference carrying an option coordinate, including an explicit null. Use the adapter for native inputs. |
+| `transaction_active` | Confirmation requires an idle connection. The plan remains available. |
 | `plan_stale` | A confirm after the target, or any record the impact test examined, changed since the plan (8.5.4). |
 | `plan_unknown` | A confirm or cancel of a plan that this session did not issue, or has already confirmed or cancelled (8.5.4). |
 
@@ -340,3 +346,14 @@ Fixtures may write begin acts, end acts and revisions explicitly. An identical w
 ## 8. Transition check after every fixture (spec 9.5.8, I-17)
 
 After a fixture's steps have all passed, the runner runs `transition_check` with frame `{}`: every Item in the store, cutoff `"now"`, record perspective. If its `differences` list is not empty, the fixture's status is `FAIL`, and its detail begins with `transition_check:` followed by the differences. `unverified` entries never fail a fixture. A fixture that carries `"transition_check": false`, with a `note` quoting the rule that makes the check inapplicable to it (§1), is not checked. A BLOCKED fixture is not run, and a fixture whose steps fail is reported from its steps.
+
+
+## 9. Test isolation and transactions
+
+Run the checks from the repository root with `bash scripts/run_conformance.sh`. The Python runner uses an independent, randomly named schema for each fixture. The database role needs permission to create a schema. Benchmarks use the same isolation helper. Caller schemas remain intact. A filter writes a separate subset result. No matches, blocked fixtures, mismatches and exceptions each give a nonzero exit.
+
+For concurrent base writers use READ COMMITTED and a separate connection per worker. A base write takes a SHARE ROW EXCLUSIVE lock on all three tables in its schema before validation. This prevents two writers from validating the same ordinal or deriving maintenance from competing snapshots. Other writers wait until the outer transaction ends. Ordinary reads remain available. Keep caller transactions short. Ordinary writes reject other isolation levels with `isolation_not_supported`, including a fixed snapshot opened before the lock. The caller can continue using the enclosing transaction for reads. A removal confirmation starts its own serializable transaction on an idle connection.
+
+Use [schema.sql](../reference/schema.sql) in a fresh schema for the two partial indexes on opaque evidence. Older base stores still apply the check without those indexes. Audit legacy data before conversion, particularly any native reference passed directly to the triple interface. A rejected native reference requires the versioned adapter.
+
+Session reads and ordinary writes within an existing transaction use savepoints. The caller remains responsible for commit or rollback. Permanent removal needs serializable isolation on an idle connection. An attempt to confirm a valid plan inside a caller transaction raises `transaction_active` and leaves the plan available. After finishing that transaction, revalidation still applies.

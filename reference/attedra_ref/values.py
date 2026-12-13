@@ -86,18 +86,24 @@ def number_in_range(n) -> bool:
 
 
 def check_numbers(value: Any) -> None:
-    """Reject any number outside 5.1.2, at any depth (10.2.4)."""
+    """Check exact numbers (§5.1.2) and the JSON containers traversed by discovery."""
     if isinstance(value, dict):
-        for v in value.values():
+        for key, v in value.items():
+            if not isinstance(key, str):
+                raise WriteError("10.2.4", "Object keys must be strings")
             check_numbers(v)
     elif isinstance(value, list):
         for v in value:
             check_numbers(v)
     elif isinstance(value, float):
         raise WriteError("number_out_of_range", "binary floating point is not an exact decimal (5.1.2)")
-    elif isinstance(value, (int, Decimal)) and not isinstance(value, bool):
+    elif isinstance(value, (int, Decimal)):
         if not number_in_range(value):
-            raise WriteError("number_out_of_range", f"number {value} is outside the supported range (5.1.2)")
+            raise WriteError("number_out_of_range", "Number outside the supported range (5.1.2)")
+    elif value is not None and not isinstance(value, str):
+        # to_json_text also handles tuples for internal receipts. Accepting
+        # them on input would let references evade iter_refs before storage.
+        raise WriteError("10.2.4", "Expected a JSON value")
 
 
 def to_json_text(value: Any) -> str:
@@ -115,7 +121,8 @@ def to_json_text(value: Any) -> str:
     if isinstance(value, Decimal):
         if not value.is_finite():
             raise ValueError("non-finite decimal")
-        return str(value)
+        # Zero is valid at every scale. Avoid an unrepresentable jsonb scale.
+        return "0" if value.is_zero() else str(value)
     if isinstance(value, float):
         return repr(value)
     if isinstance(value, dict):

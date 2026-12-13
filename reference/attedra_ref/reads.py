@@ -390,12 +390,12 @@ class Reader:
         withdrawals = sorted({w.triple for w, tg in acc.acts_targeting_triple(triple) if w.action == "withdraw"},
                              key=lambda t: acc.sort_key(acc.records[t]))
         # README §2: dependents are a set, listed sorted by compact form
-        dependents = sorted({a.triple for a in self.store.referencing_assertion(triple) if a.triple != triple}, key=compact)
+        dependents = sorted(self.store.assertion_dependents(triple))
         rec = acc.get(triple)
         out = {"status": "found", "values": to_result(raw.values),
                "corrections": [compact(t) for t in acc.corrections_applying(("A", triple))],
                "withdrawals": [compact(t) for t in withdrawals],
-               "dependents": [compact(t) for t in dependents],
+               "dependents": dependents,
                "kind": rec.kind if rec else acc.absent.get(triple, ("excluded",))[0]}
         if ("A", triple) in acc.ambiguous_corrections:
             # 8.3.4: tied corrections without @after evidence; none is applicable

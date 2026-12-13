@@ -1,0 +1,412 @@
+{
+  "id": "T18_68_mixed_ending_without_sequence_evidence",
+  "family": "T18",
+  "rules": [
+    "4.5.2",
+    "4.5.3",
+    "7.2.6",
+    "7.6.5",
+    "7.6.6",
+    "7.6.10",
+    "9.5.1",
+    "9.5.7"
+  ],
+  "description": "A paint issue fulfills one expectation when the other is withdrawn. Both causes are possible. The story ends at their common instant, and a revision to its end act preserves both alternatives.",
+  "steps": [
+    {
+      "op": "items",
+      "items": [
+        {
+          "id": "project",
+          "kind": "project"
+        },
+        {
+          "id": "a-601",
+          "kind": "door-schedule"
+        },
+        {
+          "id": "owner",
+          "kind": "party"
+        },
+        {
+          "id": "door-102",
+          "kind": "door"
+        },
+        {
+          "id": "story-x",
+          "kind": "story"
+        },
+        {
+          "id": "e-paint",
+          "kind": "expectation-context",
+          "definition": {
+            "@context": {
+              "role": "expectation",
+              "timing": {
+                "type": "any"
+              },
+              "fresh": false
+            }
+          }
+        },
+        {
+          "id": "e-stain",
+          "kind": "expectation-context",
+          "definition": {
+            "@context": {
+              "role": "expectation",
+              "timing": {
+                "type": "by",
+                "instant": "2026-06-20-07:00"
+              },
+              "fresh": false
+            }
+          }
+        },
+        {
+          "id": "sup-p",
+          "kind": "instruction"
+        },
+        {
+          "id": "sup-p-at",
+          "kind": "event",
+          "definition": {
+            "@context": {
+              "role": "event",
+              "at": "2026-06-01T10:00-07:00"
+            }
+          }
+        },
+        {
+          "id": "sup-s",
+          "kind": "instruction"
+        },
+        {
+          "id": "sup-s-at",
+          "kind": "event",
+          "definition": {
+            "@context": {
+              "role": "event",
+              "at": "2026-06-02T10:00-07:00"
+            }
+          }
+        },
+        {
+          "id": "story-x/d1",
+          "kind": "event",
+          "definition": {
+            "@context": {
+              "role": "event",
+              "at": "2026-06-02T17:00-07:00"
+            }
+          }
+        },
+        {
+          "id": "ev-thu-a601",
+          "kind": "event",
+          "definition": {
+            "@context": {
+              "role": "event",
+              "at": "2026-06-04T09:00-07:00"
+            }
+          }
+        },
+        {
+          "id": "aa-wd",
+          "kind": "withdrawal"
+        }
+      ]
+    },
+    {
+      "op": "connect",
+      "from": "project",
+      "to": "door-102",
+      "at": "2026-05-01-07:00"
+    },
+    {
+      "op": "assert",
+      "item": "door-102",
+      "context": "e-paint",
+      "source": "a-601",
+      "values": {
+        "finish": "paint"
+      }
+    },
+    {
+      "op": "assert",
+      "item": "door-102",
+      "context": "e-stain",
+      "source": "a-601",
+      "values": {
+        "finish": "stain"
+      }
+    },
+    {
+      "op": "assert",
+      "item": "sup-p",
+      "context": "sup-p-at",
+      "source": "sup-p",
+      "values": {
+        "@action": "establish",
+        "@targets": [
+          {
+            "@ref": "assertion",
+            "item": "door-102",
+            "context": "e-paint",
+            "source": "a-601"
+          }
+        ]
+      }
+    },
+    {
+      "op": "assert",
+      "item": "sup-s",
+      "context": "sup-s-at",
+      "source": "sup-s",
+      "values": {
+        "@action": "establish",
+        "@targets": [
+          {
+            "@ref": "assertion",
+            "item": "door-102",
+            "context": "e-stain",
+            "source": "a-601"
+          }
+        ]
+      }
+    },
+    {
+      "op": "assert",
+      "item": "story-x",
+      "context": "story-x/d1",
+      "source": "story-x",
+      "values": {
+        "@action": "detect",
+        "@story": {
+          "kind": "conflict",
+          "subject": {
+            "@ref": "item",
+            "id": "door-102"
+          },
+          "property": "finish"
+        },
+        "@basis": [
+          {
+            "@ref": "assertion",
+            "item": "door-102",
+            "context": "e-paint",
+            "source": "a-601",
+            "property": "finish"
+          },
+          {
+            "@ref": "assertion",
+            "item": "door-102",
+            "context": "e-stain",
+            "source": "a-601",
+            "property": "finish"
+          }
+        ],
+        "@frame": {
+          "scope": {
+            "@ref": "item",
+            "id": "project"
+          },
+          "cutoff": "2026-06-02T17:00-07:00",
+          "perspective": "record",
+          "interpretation": null,
+          "interpretation_version": null
+        }
+      }
+    },
+    {
+      "op": "assert",
+      "item": "door-102",
+      "context": "ev-thu-a601",
+      "source": "a-601",
+      "values": {
+        "finish": "paint"
+      }
+    },
+    {
+      "op": "assert",
+      "item": "aa-wd",
+      "context": "ev-thu-a601",
+      "source": "aa-wd",
+      "values": {
+        "@action": "withdraw",
+        "@targets": [
+          {
+            "@ref": "assertion",
+            "item": "door-102",
+            "context": "e-stain",
+            "source": "a-601",
+            "property": "finish"
+          }
+        ],
+        "@party": {
+          "@ref": "item",
+          "id": "owner"
+        }
+      }
+    },
+    {
+      "op": "read",
+      "read": "exact",
+      "args": {
+        "ref": "story-x/v1|story-x/v1/at|story-x/v1"
+      },
+      "expect": {
+        "values": {
+          "@period": {
+            "ambiguous": [
+              "~unordered",
+              {
+                "at": "2026-06-04T09:00-07:00",
+                "record": {
+                  "@ref": "assertion",
+                  "item": "aa-wd",
+                  "context": "ev-thu-a601",
+                  "source": "aa-wd"
+                },
+                "cause": "withdrawal",
+                "policy": null
+              },
+              {
+                "at": "2026-06-04T09:00-07:00",
+                "record": {
+                  "@ref": "assertion",
+                  "item": "door-102",
+                  "context": "ev-thu-a601",
+                  "source": "a-601"
+                },
+                "cause": "fulfillment",
+                "policy": null
+              }
+            ],
+            "records": [
+              {
+                "@ref": "assertion",
+                "item": "aa-wd",
+                "context": "ev-thu-a601",
+                "source": "aa-wd"
+              },
+              {
+                "@ref": "assertion",
+                "item": "door-102",
+                "context": "ev-thu-a601",
+                "source": "a-601"
+              }
+            ],
+            "policy": null
+          }
+        }
+      }
+    },
+    {
+      "op": "read",
+      "read": "story",
+      "args": {
+        "story": "story-x",
+        "frame": {
+          "cutoff": "2026-06-03-07:00"
+        }
+      },
+      "expect": {
+        "standing": {
+          "open": "open"
+        },
+        "ending": null
+      }
+    },
+    {
+      "op": "read",
+      "read": "story",
+      "args": {
+        "story": "story-x",
+        "frame": {
+          "cutoff": "now"
+        }
+      },
+      "expect": {
+        "standing": {
+          "open": "ended"
+        },
+        "interval": {
+          "end": "2026-06-04T09:00-07:00"
+        },
+        "ending": {
+          "ambiguous": [
+            "~unordered",
+            {
+              "at": "2026-06-04T09:00-07:00",
+              "record": "aa-wd|ev-thu-a601|aa-wd",
+              "kind": "withdrawal"
+            },
+            {
+              "at": "2026-06-04T09:00-07:00",
+              "record": "door-102|ev-thu-a601|a-601",
+              "kind": "fulfillment"
+            }
+          ],
+          "records": [
+            "aa-wd|ev-thu-a601|aa-wd",
+            "door-102|ev-thu-a601|a-601"
+          ]
+        },
+        "periods": [
+          {
+            "end": {
+              "act": "story-x|story-x/e1|story-x",
+              "ambiguous": [
+                "~unordered",
+                {
+                  "at": "2026-06-04T09:00-07:00",
+                  "record": "aa-wd|ev-thu-a601|aa-wd",
+                  "cause": "withdrawal"
+                },
+                {
+                  "at": "2026-06-04T09:00-07:00",
+                  "record": "door-102|ev-thu-a601|a-601",
+                  "cause": "fulfillment"
+                }
+              ],
+              "records": [
+                "aa-wd|ev-thu-a601|aa-wd",
+                "door-102|ev-thu-a601|a-601"
+              ],
+              "revised_by": "story-x/v1|story-x/v1/at|story-x/v1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "read",
+      "read": "what_remains",
+      "args": {
+        "frame": {
+          "cutoff": "now"
+        }
+      },
+      "expect": {
+        "open": [],
+        "ambiguous": [],
+        "counts": {
+          "conflict": 0,
+          "expectation": 0
+        }
+      }
+    },
+    {
+      "op": "read",
+      "read": "transition_check",
+      "args": {
+        "frame": {}
+      },
+      "expect": {
+        "differences": [],
+        "unverified": []
+      }
+    }
+  ]
+}

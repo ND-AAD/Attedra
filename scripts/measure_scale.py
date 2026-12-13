@@ -100,7 +100,7 @@ from attedra_ref.reads import _strip  # noqa: E402  (the library's own audit com
 from attedra_ref.store import Store  # noqa: E402
 
 IMAGE = "postgres@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336"  # postgres:18 (18.6)
-SCHEMA_SQL = (PACKAGE / "reference" / "schema.sql").read_text()
+from attedra_ref.scratch import scratch_store  # noqa: E402
 
 CUTOFF_LATEST = "2026-12-31-07:00"
 CUTOFF_MID = "2026-06-10-07:00"
@@ -409,17 +409,10 @@ class Project:
 # store helpers
 
 
-def fresh(conn) -> None:
-    with conn.cursor() as cur:
-        cur.execute("DROP SCHEMA IF EXISTS public CASCADE")
-        cur.execute("CREATE SCHEMA public")
-        cur.execute(SCHEMA_SQL)
-    conn.commit()
-
 
 def analyze(conn) -> None:
     with conn.cursor() as cur:
-        cur.execute("ANALYZE")
+        cur.execute("ANALYZE items, connections, assertions")
     conn.commit()
 
 
@@ -860,7 +853,7 @@ def normalization_phase(dsn: str, opts, proj_rooms: int, before: dict) -> dict:
 
 
 def run(dsn: str, opts) -> dict:
-    out: dict = {"measurement": "Attedra 0.1.0 scale measurement, with a project-wide normalization (CONFORMANCE.md section 4)",
+    out: dict = {"measurement": "Attedra 0.2.0 base scale measurement, with a project-wide normalization (CONFORMANCE.md section 4)",
                  "parameters": {
                      "target_subjects": opts.target_subjects, "min_subjects": opts.min_subjects,
                      "write_budget_s": opts.write_budget_s, "rooms_per_floor": opts.rooms_per_floor,
@@ -873,7 +866,6 @@ def run(dsn: str, opts) -> dict:
         cur.execute("SHOW server_version")
         server = cur.fetchone()[0]
     conn.rollback()
-    fresh(conn)
     s = Session(conn)
     w = Writes(s)
     proj = Project(w, "r-", opts.rooms_per_floor)
@@ -1031,14 +1023,14 @@ def run(dsn: str, opts) -> dict:
 def _container(port: str) -> tuple[str, str]:
     name = f"attedra-scale-{os.getpid()}"
     subprocess.run(["docker", "run", "--rm", "-d", "--name", name, "-e", "POSTGRES_PASSWORD=attedra",
-                    "-e", "POSTGRES_DB=attedra", "-p", f"{port}:5432", IMAGE], check=True, stdout=subprocess.DEVNULL)
+                    "-e", "POSTGRES_DB=attedra", "-p", f"127.0.0.1:{port}:5432", IMAGE], check=True, stdout=subprocess.DEVNULL)
     for _ in range(60):
         if subprocess.run(["docker", "exec", name, "pg_isready", "-U", "postgres", "-d", "attedra"],
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
             break
         time.sleep(1)
     time.sleep(1)
-    return name, f"postgresql://postgres:attedra@localhost:{port}/attedra"
+    return name, f"postgresql://postgres:attedra@127.0.0.1:{port}/attedra"
 
 
 def main() -> int:
@@ -1066,7 +1058,8 @@ def main() -> int:
     try:
         if not dsn:
             name, dsn = _container(opts.port)
-        result = run(dsn, opts)
+        with scratch_store(dsn) as scoped:
+            result = run(scoped, opts)
     finally:
         if name:
             subprocess.run(["docker", "stop", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

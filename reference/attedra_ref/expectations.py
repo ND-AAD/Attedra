@@ -417,15 +417,15 @@ class Expectation:
             latest = acc.latest_of(usable)
             if len(latest) > 1:
                 return None
-            l = latest[0]
+            carrier = latest[0]
             withdrawn = False
-            for w_, tg in acc.acts_targeting_triple(l.triple):
+            for w_, tg in acc.acts_targeting_triple(carrier.triple):
                 if w_.action == "withdraw" and tg.support is None and view.act_in(w_) is True:
                     e = acc.effective(w_)
                     if e is not None and T.at_or_before(e, at) is True:
                         withdrawn = True
             if not withdrawn:
-                out.append((src, l.values["@eligible"], l))
+                out.append((src, carrier.values["@eligible"], carrier))
         return out
 
     def qualifies(self, a: Rec, occ: Instant) -> tuple[bool | None, str | None]:

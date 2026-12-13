@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.0 · 13 December 2026
+
+**Specification**
+
+- Add the option coordinate, including explicit null for base, qualified exact references and a versioned legacy boundary.
+- Define base, preview, directed, option and governing designs. Cover sparse inheritance, additions, whole-Item removal, structural capture, partial decisions and work by address in [§13](Design_Options.md).
+- Separate issued evidence from a decision and its projection. Give withdrawn unmet duties an explicit release outcome. Preserve historical periods before a frozen directive.
+- Clarify mixed-cause endings and exact input validation. Keep the three deferred topics in §11.2 open.
+
+**Software and evidence**
+
+- Add a versioned wire adapter, separate native storage DDL, direct decision model and [option checks](conformance/OPTIONS.md). The SQL Session remains base-only. This package makes no full 0.2.0 implementation claim.
+- Correct mixed fulfillment and withdrawal ordering, malformed enumerations, and instant parsing. Add six regression fixtures while preserving all original files.
+- Protect caller transactions and existing database schemas. Limit temporary ports to loopback. Match unordered patterns one-to-one, reject empty selections of fixtures and preserve full results on subset runs.
+- Use a separate store for any native conversion. Retain the original records and matching reader. Audit existing transition records before relying on historical mixed-cause endings.
+
+**Review fixes**
+
+- Include references buried in Item definitions in exact reads and removal checks. Reject selectors as deletion targets, expire stale plans and protect opaque adapter evidence.
+- Serialize base writes before validation. Reject native references at the triple interface, including on retries. Keep zero and fractional lateness exact.
+- Preserve a source withdrawal when a sub option takes it. Retain later base fields that were never part of a removal. Validate wire identities, JSON containers, numeric bounds, selectors and issuer bindings.
+- Cover fixture names ending in `results.json` in the package digest. Publish the result file atomically and keep previous evidence if a source change is detected during the fixture run.
+- Require READ COMMITTED for base writes and preserve competing removal duties in directed views.
+
 ## 0.1.0 (preliminary)
 
 This is the first public release of the Attedra specification, its fixture contract, its conformance suite and its reference implementation.

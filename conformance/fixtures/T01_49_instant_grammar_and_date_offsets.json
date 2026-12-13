@@ -1,0 +1,97 @@
+{
+  "id": "T01_49_instant_grammar_and_date_offsets",
+  "family": "T01",
+  "rules": [
+    "4.2.1",
+    "10.2.4"
+  ],
+  "description": "Instants use ASCII digits and occupy the entire string. Date offsets end at fourteen hours in either direction.",
+  "steps": [
+    {
+      "op": "item",
+      "id": "ev",
+      "kind": "event",
+      "definition": {
+        "@context": {
+          "role": "event",
+          "at": "2026-06-04Z\n"
+        }
+      },
+      "expect_error": "10.2.4"
+    },
+    {
+      "op": "item",
+      "id": "ev",
+      "kind": "event",
+      "definition": {
+        "@context": {
+          "role": "event",
+          "at": "2026-06-04T09:00+02:00\n"
+        }
+      },
+      "expect_error": "10.2.4"
+    },
+    {
+      "op": "item",
+      "id": "ev",
+      "kind": "event",
+      "definition": {
+        "@context": {
+          "role": "event",
+          "at": "2026-06-04T09:00:00Z\n"
+        }
+      },
+      "expect_error": "10.2.4"
+    },
+    {
+      "op": "item",
+      "id": "ev",
+      "kind": "event",
+      "definition": {
+        "@context": {
+          "role": "event",
+          "at": "２０２６-06-04Z"
+        }
+      },
+      "expect_error": "10.2.4"
+    },
+    {
+      "op": "item",
+      "id": "ev",
+      "kind": "event",
+      "definition": {
+        "@context": {
+          "role": "event",
+          "at": "2026-06-04+14:01"
+        }
+      },
+      "expect_error": "10.2.4"
+    },
+    {
+      "op": "item",
+      "id": "ev",
+      "kind": "event",
+      "definition": {
+        "@context": {
+          "role": "event",
+          "at": "2026-06-04-15:00"
+        }
+      },
+      "expect_error": "10.2.4"
+    },
+    {
+      "op": "item",
+      "id": "ev",
+      "kind": "event",
+      "definition": {
+        "@context": {
+          "role": "event",
+          "at": "2026-06-04+14:00"
+        }
+      },
+      "expect": {
+        "status": "created"
+      }
+    }
+  ]
+}

@@ -1,0 +1,140 @@
+{
+  "id": "T01_48_structured_values_in_enumerated_fields",
+  "family": "T01",
+  "rules": [
+    "2.4.4",
+    "4.1.1",
+    "6.2.1",
+    "7.2.3",
+    "10.2.3",
+    "10.2.4"
+  ],
+  "description": "An object or array in place of a required text code gives the corresponding validation error. A later valid write at the same address succeeds.",
+  "steps": [
+    {
+      "op": "item",
+      "id": "ev",
+      "kind": "event",
+      "definition": {
+        "@context": {
+          "role": []
+        }
+      },
+      "expect_error": "10.2.3"
+    },
+    {
+      "op": "item",
+      "id": "ev",
+      "kind": "event",
+      "definition": {
+        "@context": {
+          "role": "expectation",
+          "timing": {
+            "type": {}
+          }
+        }
+      },
+      "expect_error": "10.2.3"
+    },
+    {
+      "op": "item",
+      "id": "ev",
+      "kind": "event",
+      "definition": {
+        "@context": {
+          "role": "event",
+          "at": "2026-06-04T09:00Z"
+        }
+      },
+      "expect": {
+        "status": "created"
+      }
+    },
+    {
+      "op": "items",
+      "items": [
+        {
+          "id": "door",
+          "kind": "door"
+        },
+        {
+          "id": "sheet",
+          "kind": "schedule"
+        }
+      ]
+    },
+    {
+      "op": "assert",
+      "item": "door",
+      "context": "ev",
+      "source": "sheet",
+      "values": {
+        "@action": []
+      },
+      "expect_error": "10.2.4"
+    },
+    {
+      "op": "assert",
+      "item": "door",
+      "context": "ev",
+      "source": "sheet",
+      "values": {
+        "@action": "review",
+        "@outcome": {}
+      },
+      "expect_error": "10.2.4"
+    },
+    {
+      "op": "assert",
+      "item": "door",
+      "context": "ev",
+      "source": "sheet",
+      "values": {
+        "@action": "detect",
+        "@story": {
+          "kind": [],
+          "subject": {
+            "@ref": "item",
+            "id": "door"
+          }
+        }
+      },
+      "expect_error": "10.2.4"
+    },
+    {
+      "op": "assert",
+      "item": "door",
+      "context": "ev",
+      "source": "sheet",
+      "values": {
+        "@action": "detect",
+        "@story": {
+          "kind": "change",
+          "subject": {
+            "@ref": "item",
+            "id": "door"
+          }
+        },
+        "@transitions": [
+          {
+            "property": "finish",
+            "transition": {}
+          }
+        ]
+      },
+      "expect_error": "10.2.4"
+    },
+    {
+      "op": "assert",
+      "item": "door",
+      "context": "ev",
+      "source": "sheet",
+      "values": {
+        "finish": "paint"
+      },
+      "expect": {
+        "status": "inserted"
+      }
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # Worked examples
 
+For the 0.2.0 design option workflow, see [Door 105 from proposal to capture](../conformance/OPTIONS.md) and [the decision and its four records](../Design_Options.md#139-example-directive-and-capture). The mappings below exercise the common base rules.
+
 Section 12 of the specification gives worked examples, each with its inputs and its required outcome. Every example has an executable form in the conformance suite. This page lists the fixtures keyed to each example, so you can read the JSON next to the prose.
 
 To run the fixtures for one example, pass any fragment of their names. For example:

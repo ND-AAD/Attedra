@@ -62,7 +62,7 @@ from attedra_ref.api import Session  # noqa: E402
 from attedra_ref.store import Store  # noqa: E402
 
 IMAGE = "postgres@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336"  # postgres:18 (18.6)
-SCHEMA_SQL = (PACKAGE / "reference" / "schema.sql").read_text()
+from attedra_ref.scratch import scratch_store  # noqa: E402
 CUTOFF = "2026-12-31-07:00"
 REPEAT = 5
 NORMALIZE = os.environ.get("ATTEDRA_LOCALITY_NORMALIZE") == "1"
@@ -175,16 +175,9 @@ def counts(conn) -> dict:
 def analyze(conn) -> None:
     """Refresh planner statistics after bulk loading, so plans reflect the data measured."""
     with conn.cursor() as cur:
-        cur.execute("ANALYZE")
+        cur.execute("ANALYZE items, connections, assertions")
     conn.commit()
 
-
-def fresh(conn) -> None:
-    with conn.cursor() as cur:
-        cur.execute("DROP SCHEMA IF EXISTS public CASCADE")
-        cur.execute("CREATE SCHEMA public")
-        cur.execute(SCHEMA_SQL)
-    conn.commit()
 
 
 # ---------------------------------------------------------------------------------------
@@ -283,14 +276,15 @@ def reads_for(p: str) -> list[tuple[str, str, dict]]:
 
 def run(dsn: str) -> dict:
     out = {"unrelated_growth": [], "relevant_growth": []}
-    with psycopg.connect(dsn) as conn:
+    with scratch_store(dsn) as scoped, psycopg.connect(scoped) as conn:
         with conn.cursor() as cur:
             cur.execute("SHOW server_version")
             server = cur.fetchone()[0]
         conn.rollback()
         # 1. unrelated scopes grown, relevant fixed
         for n in UNRELATED:
-            fresh(conn)
+            conn.execute("TRUNCATE items, connections, assertions")
+            conn.commit()
             s = Session(conn)
             write_scope(s, "r-", BASE_DOORS, BASE_HISTORY)
             write_scope(s, "u0-", BASE_DOORS, BASE_HISTORY)
@@ -304,7 +298,8 @@ def run(dsn: str) -> dict:
             print(json.dumps(row), flush=True)
         # 2. relevant history and fan-out grown, unrelated fixed (10 unrelated scopes)
         for doors, history in RELEVANT:
-            fresh(conn)
+            conn.execute("TRUNCATE items, connections, assertions")
+            conn.commit()
             s = Session(conn)
             write_scope(s, "u0-", BASE_DOORS, BASE_HISTORY)
             for k in range(1, 10):
@@ -329,14 +324,14 @@ def _container() -> tuple[str, str]:
     name = f"attedra-locality-{os.getpid()}"
     port = os.environ.get("ATTEDRA_PG_PORT", "55434")
     subprocess.run(["docker", "run", "--rm", "-d", "--name", name, "-e", "POSTGRES_PASSWORD=attedra",
-                    "-e", "POSTGRES_DB=attedra", "-p", f"{port}:5432", IMAGE], check=True, stdout=subprocess.DEVNULL)
+                    "-e", "POSTGRES_DB=attedra", "-p", f"127.0.0.1:{port}:5432", IMAGE], check=True, stdout=subprocess.DEVNULL)
     for _ in range(60):
         if subprocess.run(["docker", "exec", name, "pg_isready", "-U", "postgres", "-d", "attedra"],
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
             break
         time.sleep(1)
     time.sleep(1)
-    return name, f"postgresql://postgres:attedra@localhost:{port}/attedra"
+    return name, f"postgresql://postgres:attedra@127.0.0.1:{port}/attedra"
 
 
 def main() -> int:
