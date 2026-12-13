@@ -1,0 +1,1149 @@
+{
+  "date": "2026-12-12",
+  "versions": [
+    "0.2.0",
+    "0.2.0+review.1",
+    "0.3.0.dev1",
+    "0.3.0.dev1+review.1",
+    "0.3.0.dev2"
+  ],
+  "note": "Results arrays use versions order. Each method counts once. A dash means that the module is outside this profile. Skip means an unavailable history API in a shared module.",
+  "builds": {
+    "0.2.0": {
+      "archive_sha256": "07bef57091c712d77bb1330b8e169f47b1d36ff898204b2464e7465670661352",
+      "manifest_files": 469,
+      "package_sha256": "f47362f7e0d1474f8ac3cce8954f1083d4e20861d70bef0d1765a6bc0acf2d14",
+      "review_source_sha256": "60bf401752ea3b47e4f455455daa8f58bc79df9708fde989968b1358ec42963a",
+      "baseline_units_passed": 43,
+      "baseline_fixtures": {
+        "PASS": 427,
+        "FAIL": 0,
+        "ERROR": 0,
+        "BLOCKED": 0
+      },
+      "legacy_round_trips": 0,
+      "independent_methods": {
+        "fail": 5,
+        "pass": 11,
+        "skip": 5
+      }
+    },
+    "0.2.0+review.1": {
+      "archive_sha256": "e5ff89a49714a3d24932a472c4a079e9f0fbafd1f11e64a439394375ea028df1",
+      "manifest_files": 469,
+      "package_sha256": "4c502420ecde2a7d3d9b74ef4a518f5c5d37a8c39a00126d25ceb02fac24aee6",
+      "review_source_sha256": "a257133be0c0ff323db2a4ffd1afaf95c37fc4bffcaa768ccdd054ea01370b86",
+      "baseline_units_passed": 62,
+      "baseline_fixtures": {
+        "PASS": 427,
+        "FAIL": 0,
+        "ERROR": 0,
+        "BLOCKED": 0
+      },
+      "legacy_round_trips": 0,
+      "independent_methods": {
+        "fail": 2,
+        "pass": 14,
+        "skip": 5
+      }
+    },
+    "0.3.0.dev1": {
+      "archive_sha256": "1520d9323950b7f75d2b56fa6ca150fab9b1e53670aa7b43849685609beacf39",
+      "manifest_files": 498,
+      "package_sha256": "c09b0edff336a19f1880e192484f403ea41a776d7b493e578e6720b7d5c7a266",
+      "review_source_sha256": "23619d3b62b67188cbd6dcf30a7abbb172bedd016136b32386b65d9b91050f60",
+      "baseline_units_passed": 159,
+      "baseline_fixtures": {
+        "PASS": 427,
+        "FAIL": 0,
+        "ERROR": 0,
+        "BLOCKED": 0
+      },
+      "legacy_round_trips": 427,
+      "independent_methods": {
+        "fail": 35,
+        "pass": 34
+      }
+    },
+    "0.3.0.dev1+review.1": {
+      "archive_sha256": "52d65e5dd41b979889c9797d1101b8fc23c8f6591d702e1520e0b9dfb7d46683",
+      "manifest_files": 498,
+      "package_sha256": "f383ccf83e21a94d96c07f6359675ff4fbf5a05b5ce1053e52f862f05e66d1f8",
+      "review_source_sha256": "ccde027d42ba14fffd4f863e23dcba907f665f86ab2659e54f03fc811299f854",
+      "baseline_units_passed": 195,
+      "baseline_fixtures": {
+        "PASS": 427,
+        "FAIL": 0,
+        "ERROR": 0,
+        "BLOCKED": 0
+      },
+      "legacy_round_trips": 427,
+      "independent_methods": {
+        "fail": 32,
+        "pass": 37
+      }
+    },
+    "0.3.0.dev2": {
+      "archive_sha256": "07e47aab47912c8c9b741e15853ddd5f14acf7a84048d062ffee8c485436e565",
+      "manifest_files": 507,
+      "package_sha256": "96521276c05205d703466d1f881215ca9ffc360585ec465ac3daca59fdc4201a",
+      "review_source_sha256": "3c8fc7d2bf04df32a8a7176c7b61a4004ea11fa302077159e456f0e9b28d0dac",
+      "baseline_units_passed": 228,
+      "baseline_fixtures": {
+        "PASS": 427,
+        "FAIL": 0,
+        "ERROR": 0,
+        "BLOCKED": 0
+      },
+      "legacy_round_trips": 427,
+      "independent_methods": {
+        "fail": 32,
+        "pass": 37
+      }
+    }
+  },
+  "common": {
+    "specification": {
+      "Attedra_Specification.md": "4080405cd2efcd5482ede24f45b8800140c30c065e2f6795763ee1b36fbe6257",
+      "Design_Options.md": "9926fe942cb491cee30110ae8c11b9eabb65c2549ae4697f743c72573e349b1c"
+    },
+    "fixtures": 427,
+    "steps": 5493,
+    "reads": {
+      "adjacency": 61,
+      "by_party": 28,
+      "changes": 53,
+      "conflicts": 101,
+      "distributed_to": 8,
+      "distribution": 7,
+      "exact": 377,
+      "expectation": 320,
+      "expectations_about": 12,
+      "item": 94,
+      "open_stories": 148,
+      "open_work": 78,
+      "pending_review": 77,
+      "resolved_view": 18,
+      "source_position": 217,
+      "story": 317,
+      "transition_check": 77,
+      "what_remains": 120
+    },
+    "expected_rejections": 309,
+    "invariant_tags": {
+      "I-1": 0,
+      "I-2": 0,
+      "I-3": 0,
+      "I-4": 2,
+      "I-5": 14,
+      "I-6": 3,
+      "I-7": 1,
+      "I-8": 4,
+      "I-9": 0,
+      "I-10": 1,
+      "I-11": 2,
+      "I-12": 4,
+      "I-13": 1,
+      "I-14": 3,
+      "I-15": 5,
+      "I-16": 3,
+      "I-17": 4
+    },
+    "validation_tags": {
+      "10.2.1": 4,
+      "10.2.2": 14,
+      "10.2.3": 18,
+      "10.2.4": 22,
+      "10.2.5": 5,
+      "10.2.6": 12,
+      "10.2.7": 8,
+      "10.2.8": 5,
+      "10.2.9": 10
+    }
+  },
+  "suite_sha256": "3ee10896f2f9026ab6f06e9dc0741b47a02cec3944cce3a513ab6fd1705637e5",
+  "environment": {
+    "postgresql": "18.6 (Debian 18.6-1.pgdg13+2)",
+    "image": "postgres@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336",
+    "python": "3.12.13",
+    "psycopg": "3.3.6"
+  },
+  "methods": {
+    "test_review_base.ValueAndTimeReview.test_alternate_spellings_at_both_decimal_limits": {
+      "source": "test_review_base.py:15",
+      "results": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_base.ValueAndTimeReview.test_typed_equality_classes_are_disjoint_at_depth": {
+      "source": "test_review_base.py:38",
+      "results": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_base.ValueAndTimeReview.test_half_open_intervals_leap_day_offsets_and_pre_epoch_fractions": {
+      "source": "test_review_base.py:58",
+      "results": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_base.ValueAndTimeReview.test_lateness_preserves_sub_attosecond_difference": {
+      "source": "test_review_base.py:88",
+      "results": [
+        "fail",
+        "pass",
+        "fail",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_base.BaseReview.test_all_import_orders_sparse_updates_and_retroactive_correction": {
+      "source": "test_review_base.py:119",
+      "results": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_base.BaseReview.test_recorded_and_rebuilt_listings_after_each_support_change": {
+      "source": "test_review_base.py:179",
+      "results": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_base.BaseReview.test_late_definition_citation_cancels_existing_plan": {
+      "source": "test_review_base.py:217",
+      "results": [
+        "fail",
+        "pass",
+        "fail",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_base.BaseReview.test_property_selector_cannot_plan_whole_assertion_deletion": {
+      "source": "test_review_base.py:244",
+      "results": [
+        "fail",
+        "pass",
+        "fail",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_base.BaseReview.test_older_caller_snapshot_cannot_duplicate_milestone_ordinal": {
+      "source": "test_review_base.py:248",
+      "results": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_chains.GraphOracle.test_all_three_item_graphs_and_reverse_encodings": {
+      "source": "test_review_chains.py:62",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_chains.WholeIssueOrders.test_C16_every_explicit_order_uses_one_whole_issue": {
+      "source": "test_review_chains.py:154",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_chains.WholeIssueOrders.test_C16_coincident_values_cannot_hide_a_feasible_winner": {
+      "source": "test_review_chains.py:171",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_chains.WholeIssueOrders.test_C16_possible_disagreement_cannot_end_established_period": {
+      "source": "test_review_chains.py:186",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_chains.HistoryAndEvidence.test_C18_limit_propagates_to_receivers_but_not_independent_conflicts": {
+      "source": "test_review_chains.py:198",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_chains.HistoryAndEvidence.test_C19_membership_changes_only_in_the_rule_scope": {
+      "source": "test_review_chains.py:211",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_chains.HistoryAndEvidence.test_C20_later_distribution_controls_withdrawal_visibility": {
+      "source": "test_review_chains.py:229",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_chains.HistoryAndEvidence.test_C29_late_agreement_splits_history_then_correction_rejoins_it": {
+      "source": "test_review_chains.py:249",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_chains.HistoryAndEvidence.test_C06_remove_alternate_then_last_route": {
+      "source": "test_review_chains.py:266",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_chains.HistoryAndEvidence.test_C11_alignment_requires_the_failed_comparison_to_pass": {
+      "source": "test_review_chains.py:276",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_chains.HistoryAndEvidence.test_existing_maximum_pass_is_not_alignment_after_minimum_loss": {
+      "source": "test_review_chains.py:284",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_chains.HistoryAndEvidence.test_C07_bad_referent_in_P_cannot_limit_disjoint_property_in_Q": {
+      "source": "test_review_chains.py:298",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_chains.HistoryAndEvidence.test_C27_identical_reissues_update_trace_only": {
+      "source": "test_review_chains.py:308",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_chains.HistoryAndEvidence.test_C30_endpoint_withdrawal_is_distinct_from_link_loss": {
+      "source": "test_review_chains.py:318",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_chains.HistoryAndEvidence.test_option_retirement_excludes_unrelated_contemporaneous_cost": {
+      "source": "test_review_chains.py:325",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_coordination.CoordinationReview.test_cutoff_reconstruction_matches_each_original_stage": {
+      "source": "test_review_coordination.py:25",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_coordination.CoordinationReview.test_distribution_changes_visibility_at_transmittal_only": {
+      "source": "test_review_coordination.py:34",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_coordination.CoordinationReview.test_equal_best_options_require_a_human_choice": {
+      "source": "test_review_coordination.py:49",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_coordination.CoordinationReview.test_duplicate_option_label_requires_clarification": {
+      "source": "test_review_coordination.py:60",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_coordination.CoordinationReview.test_comparison_order_is_identical_for_ids_and_labels": {
+      "source": "test_review_coordination.py:69",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_coordination.CoordinationReview.test_combination_cannot_change_the_case_for_an_unrelated_singleton": {
+      "source": "test_review_coordination.py:78",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_coordination.CoordinationReview.test_entry_work_omits_unrelated_decisions_but_project_work_keeps_them": {
+      "source": "test_review_coordination.py:94",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_coordination.CoordinationReview.test_assumption_bound_to_original_frame_and_task": {
+      "source": "test_review_coordination.py:110",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_coordination.CoordinationReview.test_proposal_rejects_unrelated_proof_or_target_without_changing_account": {
+      "source": "test_review_coordination.py:131",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_coordination.CoordinationReview.test_budget_reset_preserves_snapshot_and_rejects_extra_fields": {
+      "source": "test_review_coordination.py:142",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_coordination.CoordinationReview.test_oversized_unicode_proof_round_trips_across_turns": {
+      "source": "test_review_coordination.py:153",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_coordination.CoordinationReview.test_excerpt_exact_unicode_range_and_hash": {
+      "source": "test_review_coordination.py:188",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_coordination.CoordinationReview.test_local_handoff_rechecks_basis_before_commit": {
+      "source": "test_review_coordination.py:219",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_coordination.CoordinationReview.test_revocation_between_tool_and_model_suppresses_transcript": {
+      "source": "test_review_coordination.py:237",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_coordination.ProposalReview.test_expired_task_cannot_consume_approval": {
+      "source": "test_review_coordination.py:296",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_coordination.ProposalReview.test_new_task_cannot_revive_expired_approval": {
+      "source": "test_review_coordination.py:303",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_decisions.AdapterReview.test_legacy_view_checks_every_path_through_shared_dependencies": {
+      "source": "test_review_decisions.py:41",
+      "results": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_decisions.AdapterReview.test_replay_checks_nested_support_and_exact_numbers": {
+      "source": "test_review_decisions.py:62",
+      "results": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_decisions.AdapterReview.test_every_control_name_keeps_legacy_semantics": {
+      "source": "test_review_decisions.py:80",
+      "results": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_decisions.DecisionReview.test_sparse_composition_all_arrival_orders_and_cutoffs": {
+      "source": "test_review_decisions.py:116",
+      "results": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_decisions.DecisionReview.test_backfilled_issue_does_not_capture_later_shared_demand": {
+      "source": "test_review_decisions.py:149",
+      "results": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_decisions.DecisionReview.test_stale_difference_rejected_atomically_then_retry_keeps_admission": {
+      "source": "test_review_decisions.py:167",
+      "results": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_decisions.DecisionReview.test_restoration_exception_does_not_cancel_an_independent_removal": {
+      "source": "test_review_decisions.py:189",
+      "results": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_decisions.TemporalReview.test_distribution_filters_every_combination_of_decision_and_capture": {
+      "source": "test_review_decisions.py:205",
+      "results": [
+        "skip",
+        "skip",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_decisions.TemporalReview.test_ordered_same_tick_reissue_prevents_false_withdrawal_capture": {
+      "source": "test_review_decisions.py:225",
+      "results": [
+        "skip",
+        "skip",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_decisions.TemporalReview.test_ordered_same_tick_restoration_is_after_removal": {
+      "source": "test_review_decisions.py:241",
+      "results": [
+        "skip",
+        "skip",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_decisions.TemporalReview.test_withdrawal_evidence_survives_unrelated_directive_at_same_tick": {
+      "source": "test_review_decisions.py:253",
+      "results": [
+        "skip",
+        "skip",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_decisions.TemporalReview.test_only_selected_conflict_is_handed_over": {
+      "source": "test_review_decisions.py:265",
+      "results": [
+        "skip",
+        "skip",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_native.NativeReview.test_same_spelling_on_different_lines_requires_exact_reference": {
+      "source": "test_review_native.py:52",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_native.NativeReview.test_typed_and_wire_paths_reject_nonexistent_property": {
+      "source": "test_review_native.py:65",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_native.NativeReview.test_replacement_correction_cannot_introduce_dangling_reference": {
+      "source": "test_review_native.py:72",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_native.NativeReview.test_replacement_interns_referenced_item_like_initial_statement": {
+      "source": "test_review_native.py:78",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_native.NativeReview.test_an_ordinary_citation_cannot_create_a_connection": {
+      "source": "test_review_native.py:88",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_native.NativeReview.test_disconnect_requires_an_active_pair": {
+      "source": "test_review_native.py:92",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_native.NativeReview.test_wire_disconnect_and_reconnect_preserve_pair_history": {
+      "source": "test_review_native.py:97",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_native.NativeReview.test_wire_registration_treats_members_as_a_set": {
+      "source": "test_review_native.py:111",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_native.NativeReview.test_partial_withdrawal_names_the_base_carrier_in_required_act": {
+      "source": "test_review_native.py:134",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_native.NativeReview.test_exact_generated_expectation_can_be_released": {
+      "source": "test_review_native.py:156",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_native.NativeReview.test_generated_rule_expectation_keeps_origin_format": {
+      "source": "test_review_native.py:170",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_native.NativeReview.test_consumed_plan_cannot_remove_an_identical_recreation": {
+      "source": "test_review_native.py:192",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_native.NativeReview.test_capture_and_receipts_survive_interrupted_restore_and_cold_retry": {
+      "source": "test_review_native.py:201",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_native.NativeReview.test_recovery_checks_pair_inventory_against_admitted_connect": {
+      "source": "test_review_native.py:231",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    "test_review_native.NativeReview.test_cold_backfill_preserves_issuer_and_exact_capture": {
+      "source": "test_review_native.py:247",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_native.NativeReview.test_two_project_cold_histories_follow_independent_truth_table": {
+      "source": "test_review_native.py:264",
+      "results": [
+        "-",
+        "-",
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    "test_review_native.NativeReview.test_ambiguous_order_survives_commit_reopen_and_restore": {
+      "source": "test_review_native.py:333",
+      "results": [
+        "-",
+        "-",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    }
+  },
+  "dev2_incremental": {
+    "paired_writes": 28,
+    "audits_passed": 56,
+    "edits": [
+      {
+        "unrelated": 0,
+        "initial_ticks": 9,
+        "operation": "initial_batch",
+        "history_sha256": "3e8ef44066ecb804d85f76780b7ee8c8993ae4550382b2ddaa2ef026981f5329",
+        "loaded": 0,
+        "prior": 0,
+        "incremental_ticks": 18,
+        "full_ticks": 18
+      },
+      {
+        "unrelated": 0,
+        "initial_ticks": 9,
+        "operation": "detached",
+        "history_sha256": "3e8ef44066ecb804d85f76780b7ee8c8993ae4550382b2ddaa2ef026981f5329",
+        "loaded": 84,
+        "prior": 84,
+        "incremental_ticks": 0,
+        "full_ticks": 20
+      },
+      {
+        "unrelated": 0,
+        "initial_ticks": 9,
+        "operation": "local_link",
+        "history_sha256": "611126666574c3905b454b53ddb78a50928dc5e6789068c308470fb317f1b88e",
+        "loaded": 84,
+        "prior": 85,
+        "incremental_ticks": 2,
+        "full_ticks": 22
+      },
+      {
+        "unrelated": 0,
+        "initial_ticks": 9,
+        "operation": "shared_detail",
+        "history_sha256": "64aeb24531dd63b5aa91e7f400bcff0f2eac6e037267a0bfb61bb464c44660b2",
+        "loaded": 85,
+        "prior": 86,
+        "incremental_ticks": 2,
+        "full_ticks": 24
+      },
+      {
+        "unrelated": 0,
+        "initial_ticks": 9,
+        "operation": "backfill",
+        "history_sha256": "36ea884f76bb0d977a319953b1abf93dd9906a47009c651407afd1b1c62784b7",
+        "loaded": 87,
+        "prior": 87,
+        "incremental_ticks": 18,
+        "full_ticks": 24
+      },
+      {
+        "unrelated": 0,
+        "initial_ticks": 9,
+        "operation": "retime",
+        "history_sha256": "c24849cb495bd4c37ee3075b89907938e0d3b2e538197fecb482dcf825b56471",
+        "loaded": 88,
+        "prior": 88,
+        "incremental_ticks": 19,
+        "full_ticks": 25
+      },
+      {
+        "unrelated": 0,
+        "initial_ticks": 9,
+        "operation": "withdrawal",
+        "history_sha256": "496a23e396470d59385fd70ca3df18b0dae2344d59c00b2ad0dfe0d9aa77037f",
+        "loaded": 89,
+        "prior": 89,
+        "incremental_ticks": 2,
+        "full_ticks": 27
+      },
+      {
+        "unrelated": 100,
+        "initial_ticks": 9,
+        "operation": "initial_batch",
+        "history_sha256": "3e8ef44066ecb804d85f76780b7ee8c8993ae4550382b2ddaa2ef026981f5329",
+        "loaded": 0,
+        "prior": 0,
+        "incremental_ticks": 18,
+        "full_ticks": 18
+      },
+      {
+        "unrelated": 100,
+        "initial_ticks": 9,
+        "operation": "detached",
+        "history_sha256": "3e8ef44066ecb804d85f76780b7ee8c8993ae4550382b2ddaa2ef026981f5329",
+        "loaded": 84,
+        "prior": 184,
+        "incremental_ticks": 0,
+        "full_ticks": 20
+      },
+      {
+        "unrelated": 100,
+        "initial_ticks": 9,
+        "operation": "local_link",
+        "history_sha256": "611126666574c3905b454b53ddb78a50928dc5e6789068c308470fb317f1b88e",
+        "loaded": 84,
+        "prior": 185,
+        "incremental_ticks": 2,
+        "full_ticks": 22
+      },
+      {
+        "unrelated": 100,
+        "initial_ticks": 9,
+        "operation": "shared_detail",
+        "history_sha256": "64aeb24531dd63b5aa91e7f400bcff0f2eac6e037267a0bfb61bb464c44660b2",
+        "loaded": 85,
+        "prior": 186,
+        "incremental_ticks": 2,
+        "full_ticks": 24
+      },
+      {
+        "unrelated": 100,
+        "initial_ticks": 9,
+        "operation": "backfill",
+        "history_sha256": "36ea884f76bb0d977a319953b1abf93dd9906a47009c651407afd1b1c62784b7",
+        "loaded": 187,
+        "prior": 187,
+        "incremental_ticks": 18,
+        "full_ticks": 24
+      },
+      {
+        "unrelated": 100,
+        "initial_ticks": 9,
+        "operation": "retime",
+        "history_sha256": "c24849cb495bd4c37ee3075b89907938e0d3b2e538197fecb482dcf825b56471",
+        "loaded": 188,
+        "prior": 188,
+        "incremental_ticks": 19,
+        "full_ticks": 25
+      },
+      {
+        "unrelated": 100,
+        "initial_ticks": 9,
+        "operation": "withdrawal",
+        "history_sha256": "496a23e396470d59385fd70ca3df18b0dae2344d59c00b2ad0dfe0d9aa77037f",
+        "loaded": 189,
+        "prior": 189,
+        "incremental_ticks": 2,
+        "full_ticks": 27
+      },
+      {
+        "unrelated": 1000,
+        "initial_ticks": 9,
+        "operation": "initial_batch",
+        "history_sha256": "3e8ef44066ecb804d85f76780b7ee8c8993ae4550382b2ddaa2ef026981f5329",
+        "loaded": 0,
+        "prior": 0,
+        "incremental_ticks": 18,
+        "full_ticks": 18
+      },
+      {
+        "unrelated": 1000,
+        "initial_ticks": 9,
+        "operation": "detached",
+        "history_sha256": "3e8ef44066ecb804d85f76780b7ee8c8993ae4550382b2ddaa2ef026981f5329",
+        "loaded": 84,
+        "prior": 1084,
+        "incremental_ticks": 0,
+        "full_ticks": 20
+      },
+      {
+        "unrelated": 1000,
+        "initial_ticks": 9,
+        "operation": "local_link",
+        "history_sha256": "611126666574c3905b454b53ddb78a50928dc5e6789068c308470fb317f1b88e",
+        "loaded": 84,
+        "prior": 1085,
+        "incremental_ticks": 2,
+        "full_ticks": 22
+      },
+      {
+        "unrelated": 1000,
+        "initial_ticks": 9,
+        "operation": "shared_detail",
+        "history_sha256": "64aeb24531dd63b5aa91e7f400bcff0f2eac6e037267a0bfb61bb464c44660b2",
+        "loaded": 85,
+        "prior": 1086,
+        "incremental_ticks": 2,
+        "full_ticks": 24
+      },
+      {
+        "unrelated": 1000,
+        "initial_ticks": 9,
+        "operation": "backfill",
+        "history_sha256": "36ea884f76bb0d977a319953b1abf93dd9906a47009c651407afd1b1c62784b7",
+        "loaded": 1087,
+        "prior": 1087,
+        "incremental_ticks": 18,
+        "full_ticks": 24
+      },
+      {
+        "unrelated": 1000,
+        "initial_ticks": 9,
+        "operation": "retime",
+        "history_sha256": "c24849cb495bd4c37ee3075b89907938e0d3b2e538197fecb482dcf825b56471",
+        "loaded": 1088,
+        "prior": 1088,
+        "incremental_ticks": 19,
+        "full_ticks": 25
+      },
+      {
+        "unrelated": 1000,
+        "initial_ticks": 9,
+        "operation": "withdrawal",
+        "history_sha256": "496a23e396470d59385fd70ca3df18b0dae2344d59c00b2ad0dfe0d9aa77037f",
+        "loaded": 1089,
+        "prior": 1089,
+        "incremental_ticks": 2,
+        "full_ticks": 27
+      },
+      {
+        "unrelated": 0,
+        "initial_ticks": 32,
+        "operation": "initial_batch",
+        "history_sha256": "15a7451ee26c1a9c1dff38173c430683ee805a97f3403cb4caafed0c01e22d57",
+        "loaded": 0,
+        "prior": 0,
+        "incremental_ticks": 64,
+        "full_ticks": 64
+      },
+      {
+        "unrelated": 0,
+        "initial_ticks": 32,
+        "operation": "detached",
+        "history_sha256": "15a7451ee26c1a9c1dff38173c430683ee805a97f3403cb4caafed0c01e22d57",
+        "loaded": 107,
+        "prior": 107,
+        "incremental_ticks": 0,
+        "full_ticks": 66
+      },
+      {
+        "unrelated": 0,
+        "initial_ticks": 32,
+        "operation": "local_link",
+        "history_sha256": "5749b82d752781377964b5deb6425a7c1ca1438040191d78b31c492df44c400e",
+        "loaded": 107,
+        "prior": 108,
+        "incremental_ticks": 2,
+        "full_ticks": 68
+      },
+      {
+        "unrelated": 0,
+        "initial_ticks": 32,
+        "operation": "shared_detail",
+        "history_sha256": "3675e19ceb3ca39337a92f5e188947f6d851f5a7a97a8d997c928b4260d392f0",
+        "loaded": 108,
+        "prior": 109,
+        "incremental_ticks": 2,
+        "full_ticks": 70
+      },
+      {
+        "unrelated": 0,
+        "initial_ticks": 32,
+        "operation": "backfill",
+        "history_sha256": "005748cc9f9cc6130b57d277fc09e015771b95417b18539e7a129887de2ea10a",
+        "loaded": 110,
+        "prior": 110,
+        "incremental_ticks": 68,
+        "full_ticks": 70
+      },
+      {
+        "unrelated": 0,
+        "initial_ticks": 32,
+        "operation": "retime",
+        "history_sha256": "6447daa1bf58502769e37f3fd06edff1581b82c1556e36e19eb90c61ba4cd434",
+        "loaded": 111,
+        "prior": 111,
+        "incremental_ticks": 69,
+        "full_ticks": 71
+      },
+      {
+        "unrelated": 0,
+        "initial_ticks": 32,
+        "operation": "withdrawal",
+        "history_sha256": "351b01716d7287239024a65097a8230f94128d365745756c9ba0c3d8dc271d28",
+        "loaded": 112,
+        "prior": 112,
+        "incremental_ticks": 2,
+        "full_ticks": 73
+      }
+    ]
+  }
+}

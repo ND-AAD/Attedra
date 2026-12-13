@@ -1,32 +1,59 @@
-# Attedra 0.2.0 verification report
+# Attedra 0.3.0 verification report
 
-**13 December 2026 · Reference implementation and specification**
+**13 December 2026 · Reference implementation against the 0.2.0 specification**
 
-The [specification](Attedra_Specification.md) includes [§13 Design options](Design_Options.md). The PostgreSQL Session still accepts the base triple wire format. The adapter, quad storage checks and ordered design model are exercised separately. These results support the listed behaviors. Full 0.2.0 implementation conformance has not been established under §10.5.
+**Both evaluators now give the correct outcome and citations for 164 tested issue schedules.** All 32 independent methods that failed on dev2 continue to pass. The independent suite ran the same 69 methods against 0.3.0, with no skips or errors. The [original review and its release concerns](conformance/review/README.md) describe the earlier builds. The [original matrix](conformance/review/matrix.json) remains unchanged.
 
 ## 1. Results
 
-| Check | Outcome | Scope |
-|---|---|---|
-| [PostgreSQL fixtures](conformance/results.json) | 427 passed, 0 failures, 0 errors, 0 blocked | All 421 unchanged 0.1.0 cases and six new regressions in 18 families. |
-| Transition check | Empty after each of the 427 fixtures | Base record perspective, §9.5.8 and I-17. No fixture opted out. |
-| [Direct design model](conformance/test_design.py) | 38 tests passed | Ordered examples and adversarial histories, including nested capture, scoped projections, inherited conflict evidence, corrections to admission logic and removal followed by restoration. |
-| [Wire adapter](conformance/test_adapter.py) | 10 tests passed | Includes a sweep across the explicit record inputs of all 427 fixtures and the §13.9 example. |
-| [Harness and storage](conformance/test_runner.py) | 16 tests passed | Matching and hash stability, nested operations, isolated schemas, distinct lines sharing one triple and base null uniqueness. |
+| Test group | Dev2 | Dev3 | 0.3.0 | Evidence |
+|---|---:|---:|---:|---|
+| Unit and integration tests | 228 | 250 | 255 | All passed in each build |
+| Independent review | 37/69 | 69/69 | 69/69 | [Status of each method](conformance/review.results.json) |
+| PostgreSQL base fixtures | 427/427 | 427/427 | 427/427 | [All 18 families](conformance/results.json) |
+| Compatibility copies and restores | 427 | 427 | 427 | Compared transition audits at the original cutoff |
+| Additional ordering study per evaluator | Unmeasured | 82/164 | 164/164 | [Enumeration and expected evidence](conformance/test_issue_order.py) |
 
-The 64 unit and integration tests run before the T fixtures. They are separate from the fixture totals in the JSON report. The [coverage guide](conformance/OPTIONS.md) explains which options were exercised and which operations are still missing. In particular, the base transition checks say nothing about the correctness of a persistent native option history.
+The additional study checked 920 feasible orderings across 164 small schedules. On dev3, each evaluator gave 36 incorrect outcomes and cited an unattainable or incomplete set of supporting records in another 46 schedules. Attedra 0.3.0 carries an explicit order across subjects in the same communication. A withdrawal of one tied statement no longer removes a different candidate or makes its evidence interchangeable. Both methods matched the independent enumeration in every case. This is a bounded check. The enumeration counts as one of the 255 project tests.
 
-Package SHA-256 is `3a6c8ea4b246393ddb72d416c40ecf5c92b498edb2ad92e9b45cd98f9f39a237`. The runner hashes path names and content of `.py`, `.sql`, `.json`, `.md`, `.toml` and `.sh` sources at the root and under `conformance/`, `examples/`, `reference/` and `scripts/`. It excludes this report, generated test and benchmark results and bytecode caches. This digest identifies tested inputs. A compressed archive has its own byte digest.
+Each fixture ran once against a new schema and included the transition check. All 427 inputs are byte-identical to dev2. No fixture was skipped, blocked or failed. A comparison of audits preserves any unverified entries in the original result. It cannot independently validate the interpretation of those entries.
 
-Run `bash scripts/run_conformance.sh` from the root. The unfiltered invocation uses a disposable database and a fresh random schema per fixture. Results from a filtered run are written separately. Use the matching-version schema for each reference interface.
+The 0.2.0 release also passed all 16 applicable independent checks. Five checks requiring later APIs were skipped for that version. This corrects both outstanding failures in the archived 0.2.0 review build. To repeat the comparison, run `bash scripts/run_conformance.sh --review --source /path/to/0.2.0` from a 0.3.0 checkout.
 
-### Review checks
+### Independent findings by area
 
-The additional [base integrity cases](conformance/test_runner.py) cover references in Item definitions, scoped removal targets, stale confirmations, opaque evidence, competing writers, native coordinates in the base Session, exact numeric and temporal results, and preservation of earlier test output. [Direct option cases](conformance/test_design.py) include O14, O23, O46 and O54. The [change log](CHANGELOG.md) records the corrections. The fixture inputs are unchanged from the 0.2.0 candidate. Ordinary writes reject fixed snapshots before validation. Restoring one directive’s position preserves the evidence for another directive’s competing removal.
+| Area | Dev2 passed | 0.3.0 passed | Correction |
+|---|---:|---:|---|
+| [Base Session](conformance/review/test_review_base.py) | 8/9 | 9/9 | Reject fixed snapshots before validating a write. A caller can no longer duplicate a milestone ordinal using an older snapshot. |
+| [Decisions](conformance/review/test_review_decisions.py) | 7/12 | 12/12 | Respect explicit order at one tick, apply each directive’s restoration separately and transfer only the matching conflict. Preserve the withdrawal that actually ended the work. |
+| [Chains](conformance/review/test_review_chains.py) | 8/15 | 15/15 | Keep feasible whole issues, scope uncertainty to dependent places and distinguish a passing comparison from loss of a rule, route or endpoint. |
+| [Native records](conformance/review/test_review_native.py) | 4/17 | 17/17 | Validate references, replacements, pair lifecycle and archive inventory. Preserve selection identity, exact duty targets and formats. Consume removal plans once. Reopen ambiguous histories without a false ending. |
+| [Coordination](conformance/review/test_review_coordination.py) | 10/16 | 16/16 | Separate previews, resolve labels in question order, scope finding work, check access before model delivery and bind approval to the original task and store. |
 
-A separate review of the 0.2.0 source passed all 16 applicable methods. Five additional methods were skipped because they require later event sequencing, history or participant APIs. The suite SHA-256 is `3ee10896f2f9026ab6f06e9dc0741b47a02cec3944cce3a513ab6fd1705637e5`. These checks are separate from the 64 included tests.
+The counts describe test methods. More than one can expose the same defect. The three-issue comparison is one example. One feasible last issue still disagrees, while two agree. The corrected evaluators report ambiguity and leave the period open after a restart and restore.
 
-The measurements below describe earlier builds. This review did not repeat the scale benchmarks. The base writer now serializes validation and maintenance within one schema, so earlier write timings do not establish current throughput.
+### Project checks
+
+- [Design options](conformance/OPTIONS.md) cover 41 design tests, 42 history tests and [seven additional ordering and transfer checks](conformance/test_decision_fixes.py). The native suite also runs all 83 design and history checks in database sessions. They count only once as distinct cases.
+- [Native PostgreSQL](conformance/NATIVE.md) covers 20 existing tests and [four additional removal, identity and recovery checks](conformance/test_native_fixes.py).
+- [Chained comparisons](conformance/CHAINS.md) cover 30 graph tests, six history tests and [seven regression tests](conformance/test_chain_fixes.py) plus the enumeration above. When constructing a chain engine from a raw snapshot, supply the [order and withdrawal metadata](conformance/CHAINS.md).
+- [Persistent history](conformance/MAINTENANCE.md) covers nine index, seven database differential, six direct and eleven chain tests.
+- [Coordination](conformance/AGENT.md) covers 27 offline tests, [three delivery and question checks](conformance/test_coordination_fixes.py) and [seven PostgreSQL approval tests](conformance/test_agent_native.py). All provider calls were scripted.
+- The [wire adapter](conformance/test_adapter.py) and [runner](conformance/test_runner.py) cover ten conversion and seventeen harness or integrity checks.
+
+### What to do with an earlier account
+
+Keep the original reader and database together. Restore a trusted copy into an empty 0.3.0 schema and compare the full audit, exact history, outstanding duties and issuers at the same cutoff. On a physical dev2 or dev3 copy, [rebuild the version 4 checkpoints and audit the copy](conformance/MAINTENANCE.md#verification-failure-and-rollback) before use. For an existing proposal ledger, run the separate [host installation](conformance/AGENT.md). An earlier pending approval without a task binding requires a fresh review and request key. Previously issued receipts remain available under host authorization.
+
+In the earlier North Quay rehearsal, dev4 restored the dev2 archive with identical history and two, one and zero open duties at ticks 6, 7 and 8. A subsequent write passed audit. A different dev2 archive had already recorded an incorrect ending for the unordered comparison. Dev4 rejected it and left the destination empty. Replaying the underlying example kept the period open. Reconcile inconsistent records with the original evidence before switching readers.
+
+### Reproduction and limits
+
+Run `bash scripts/run_conformance.sh` for all three suites. Use `bash scripts/run_conformance.sh --review -v` for just the independent methods. Full runs write separate reports. A fixture filter leaves the full reports intact.
+
+Tested package SHA-256 is `1907b89dc3df0666ea056c759b158cf5ddb3ae90a5a941799c316a0717351922`. The [runner](conformance/run.py) hashes relative paths and contents of source, fixture and documentation files at the root and under conformance, examples, reference and scripts. It omits this report, generated outputs and bytecode caches. The [independent runner](conformance/review/run_review.py) uses its own narrower source fingerprint. The unchanged independent suite SHA-256 is `3ee10896f2f9026ab6f06e9dc0741b47a02cec3944cce3a513ab6fd1705637e5`.
+
+The [common rules](Attedra_Specification.md) and [design options](Design_Options.md) remain at 0.2.0. These checks do not establish full §10.5 conformance, live provider behavior or production readiness. The native profile still relies on host-resolved identities, effective ticks and authority. Coverage of participant histories, interpretation, mixed endings and portable period acts remains partial. Both chain evaluators share resolution and comparison code. The question of a connection already active at the decision boundary after a late import remains outside the independent pass count.
 
 ## 2. Environment
 
@@ -66,16 +93,19 @@ Every fixture lists the rule identifiers it exercises. `examples/README.md` maps
 
 ## 4. Measurements and their limits
 
-**0.2.0 base checks.** The locality run grew unrelated data from 82 to 41,041 assertions. The `open_work` read loaded 63 records in 81 rows using 15 queries at each size. The `story` read loaded 84 records in 113 rows using 13 queries. A separate 60-subject smoke run checked the benchmark and normalization path. The original and copied project transition checks and the post-normalization check were empty. These two runs preceded a change to hash output exclusions and the corresponding harness test. They predate the reviewed writer and decision corrections. These observations are specific to this host and synthetic data.
+**Earlier dev4 replay check.** On synthetic North Quay data, the incremental and full evaluators produced identical recorded histories after all 28 paired writes across four workloads. All 56 audits after reopening the stores were clean. The runs used a shared host and one timing sample per mode and operation. They establish repeatable outcomes for these inputs, without establishing a performance guarantee.
+
+**Earlier 0.3.0.dev2 checks.** The [incremental benchmark](conformance/MAINTENANCE.md) compared 28 pairs of committed histories across four workloads. The typed digests agreed and all 56 cold audits were clean. With 1,000 unrelated observations one local link edit loaded 84 of 1,085 prior admissions and evaluated two history steps instead of 22. On the 32-date account a backfill needed 68 of 70 steps. There was one timing sample per mode and operation on a shared host. Wall-clock gains vary and some backfills were slower. The replay mode rebuilds all periods, including the same derivative indexes. Both modes share admission and resolution code.
+
+**Earlier 0.3.0.dev1 checks.** The [scaling guide](SCALING.md) distinguishes the work to accept a new snapshot, propagate changed facts, compare evidence and deliver findings. A 400-receiver example revisited one place after a local edit and all 400 after a shared edit. A separate fan-out test of 4,000 receivers made one common comparison and returned 4,000 findings. Recomputing a native snapshot or an audit still loads the account, including unrelated records. The [chain guide](conformance/CHAINS.md) gives additional sizes and the proof comparison checks.
+
+**Earlier 0.2.0 base checks.** The locality run grew unrelated data from 82 to 41,041 assertions. The `open_work` read loaded 63 records in 81 rows using 15 queries at each size. The `story` read loaded 84 records in 113 rows using 13 queries. A separate 60-subject smoke run checked the benchmark and normalization path. The original and copied project transition checks and the post-normalization check were empty. These two runs preceded a change to hash output exclusions and the corresponding harness test. They used the base implementation from the 0.2.0 package. These observations are specific to this host and synthetic data.
 
 **Historical measurements from 0.1.0.** The following results describe the earlier base implementation. They were recorded on 10 October 2026 for the release with package hash `6134730dffc62c66654c49ecd1d448f4afb0e1f3e92d052684e891a708c723ee`. Neither option performance nor a fresh 20,100-subject run is inferred from them.
 
-**Scale** (`scripts/measure_scale.py`). A synthetic project of 20,100 subjects was written through the library's public API. It has doors, frames and hardware sets in 6,700 rooms on 67 floors, and holds:
-- about 56,000 statements;
-- 4,020 stories;
-- 5,360 expectations.
+**Scale** (`scripts/measure_scale.py`). A synthetic project of 20,100 subjects used the library's public API. It had doors, frames and hardware sets in 6,700 rooms on 67 floors, about 56,000 statements, 4,020 stories and 5,360 expectations.
 
-An unrelated project of equal size was then copied into the same store, which made 175,788 assertions in all. Medians of 5 runs:
+An unrelated project of equal size was then copied into the same store, which made 175,788 assertions in all. The table reports medians of five runs.
 
 | Read (record perspective) | Before a normalization | After a project-wide normalization |
 |---|---|---|
@@ -84,7 +114,7 @@ An unrelated project of equal size was then copied into the same store, which ma
 | `pending_review` | 1.6–1.7 s | 2.1 s |
 | `open_work` | 1.6–1.7 s | 2.0–2.1 s |
 
-Other results from the scale run:
+Other measurements covered locality, transition checks and writes.
 - Each read gave the same answer, queries and rows before and after the unrelated project was added.
 - The same reads computed by full derivation, instead of from the recorded beginnings and endings, gave identical answers and took 3–8 s.
 - Writing the project-wide normalization took 5.8 s in one transaction. It ended the 335 conflict stories it resolved.

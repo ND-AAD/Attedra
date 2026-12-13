@@ -20,6 +20,7 @@ import json
 import os
 import platform
 import sys
+import time
 import traceback
 from tempfile import NamedTemporaryFile
 from pathlib import Path
@@ -33,6 +34,7 @@ import psycopg  # noqa: E402
 from attedra_ref.api import Session  # noqa: E402
 from attedra_ref.errors import WriteError  # noqa: E402
 
+from attedra_ref.native_archive import copy_legacy  # noqa: E402
 from attedra_ref.scratch import scratch_store  # noqa: E402
 
 
@@ -111,7 +113,7 @@ def match(pattern, actual, path="$"):
 # ---------------------------------------------------------------------------
 # Execution
 
-def run_fixture(conn, fx):
+def run_fixture(conn, fx, recovery=None):
     session = Session(conn)
     plans = {}
     for n, step in enumerate(fx["steps"], 1):
@@ -164,6 +166,54 @@ def run_fixture(conn, fx):
     check = session.read("transition_check", {"frame": {}})
     if check.get("differences"):
         raise Mismatch("transition_check: " + json.dumps(_plain(check["differences"]), default=str))
+
+
+    if recovery is not None:
+        upgraded, restored = recovery
+        # Reuse the two scratch schemas. Each rehearsal, even a successful one,
+        # rolls back its own copies. The source fixture is never rewritten.
+        with upgraded.transaction(force_rollback=True), restored.transaction(force_rollback=True):
+            _rehearse_copy(conn, upgraded)
+            _rehearse_copy(upgraded, restored, reverse=True)
+            reader = Session(restored)
+            reader.retired.update(session.retired)
+            # A second "now" may cross a clock boundary. Reuse the resolved
+            # cutoff so that both audits answer exactly the same question.
+            recovered = reader.read("transition_check", {"frame": {"cutoff": check["frame"]["cutoff"]}})
+            # A resolved "now" echoes cutoff_input="now". An explicit
+            # timestamp does not. Only that input spelling may differ.
+            original = _plain(check)
+            if original["frame"].get("cutoff_input") == "now":
+                del original["frame"]["cutoff_input"]
+            # Python's container equality treats true and 1 as equal.
+            # Compare typed trees, including every field of reference objects.
+            if _typed_result(_plain(recovered)) != _typed_result(original):
+                raise Mismatch(f"recovered audit changed: {original!r} -> {recovered!r}")
+
+
+def _typed_result(value):
+    if isinstance(value, dict):
+        return {k: _typed_result(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_typed_result(v) for v in value]
+    if _num(value):
+        return ("number", value)
+    return (type(value), value)
+
+
+def _rehearse_copy(source, destination, *, reverse=False):
+    """Allow transient contention on the reused, exclusively test-owned schemas.
+
+    Each failed attempt has rolled back both savepoints inside copy_legacy.
+    Keep the production copy operation fail-fast even for a mistaken self-copy.
+    """
+    for delay in (0.02, 0.05, 0.1, 0.25, 0.5, None):
+        try:
+            return copy_legacy(source, destination, reverse=reverse)
+        except WriteError as error:
+            if error.code != "store_busy" or delay is None:
+                raise
+            time.sleep(delay)
 
 
 def _create_item(session, step):
@@ -234,7 +284,7 @@ def package_hash():
         if len(rel.parts) > 1 and rel.parts[0] not in _HASHED_DIRS:
             continue
         if (p.is_file() and "__pycache__" not in rel.parts and not _generated(rel)
-                and p.suffix in {".py", ".sql", ".json", ".md", ".toml", ".sh"}):
+                and p.suffix in {".py", ".sql", ".json", ".md", ".toml", ".sh", ".html"}):
             h.update(str(p.relative_to(PACKAGE)).encode())
             h.update(p.read_bytes())
     return h.hexdigest()
@@ -262,25 +312,28 @@ def main(argv):
     counts = {"PASS": 0, "FAIL": 0, "ERROR": 0, "BLOCKED": 0}
     with psycopg.connect(dsn) as conn:
         server_version = conn.execute("SHOW server_version").fetchone()[0]
-    for f in files:
-        fx = json.loads(f.read_text(), parse_float=decimal.Decimal)
-        if fx.get("blocked_on_spec"):
-            status, detail = "BLOCKED", fx["blocked_on_spec"]
-        else:
-            try:
-                with scratch_store(dsn) as scoped, psycopg.connect(scoped) as conn:
-                    run_fixture(conn, fx)
-                status, detail = "PASS", ""
-            except Mismatch as m:
-                status, detail = "FAIL", str(m)
-            except Exception as e:  # noqa: BLE001
-                status, detail = "ERROR", f"{type(e).__name__}: {e}\n{traceback.format_exc(limit=4)}"
-        counts[status] += 1
-        results.append({"id": fx["id"], "family": fx.get("family"), "rules": fx.get("rules", []), "status": status, "detail": detail})
-        print(f"{status:7} {fx['id']}" + (f"\n        {detail.splitlines()[0]}" if detail else ""))
+    with (scratch_store(dsn, native=True) as native_dsn, scratch_store(dsn) as recovery_dsn,
+          psycopg.connect(native_dsn) as upgraded, psycopg.connect(recovery_dsn) as restored):
+        for f in files:
+            fx = json.loads(f.read_text(), parse_float=decimal.Decimal)
+            if fx.get("blocked_on_spec"):
+                status, detail = "BLOCKED", fx["blocked_on_spec"]
+            else:
+                try:
+                    with scratch_store(dsn) as scoped, psycopg.connect(scoped) as conn:
+                        run_fixture(conn, fx, (upgraded, restored))
+                    status, detail = "PASS", ""
+                except Mismatch as m:
+                    status, detail = "FAIL", str(m)
+                except Exception as e:  # noqa: BLE001
+                    status, detail = "ERROR", f"{type(e).__name__}: {e}\n{traceback.format_exc(limit=4)}"
+            counts[status] += 1
+            results.append({"id": fx["id"], "family": fx.get("family"), "rules": fx.get("rules", []), "status": status, "detail": detail})
+            print(f"{status:7} {fx['id']}" + (f"\n        {detail.splitlines()[0]}" if detail else ""))
     summary = {
         "counts": counts,
         "total": len(results),
+        "recovery": "per-fixture legacy to quad to fresh legacy, including transition audit unless opted out",
         "environment": {
             "postgresql": server_version,
             "image": os.environ.get("ATTEDRA_IMAGE", "unknown"),

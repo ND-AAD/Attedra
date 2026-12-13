@@ -1,7 +1,7 @@
 [project]
 name = "attedra-ref"
-version = "0.2.0"
-description = "Attedra 0.2.0 base reference, design option decision model and wire adapter"
+version = "0.3.0"
+description = "Attedra reference for option histories, chained assertions and coordination tools"
 requires-python = ">=3.12"
 dependencies = ["psycopg[binary]==3.3.6"]
 

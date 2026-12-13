@@ -65,6 +65,9 @@ class HarnessTests(unittest.TestCase):
             self.assertEqual({"total": 1}, json.loads(path.read_text()))
             self.assertEqual([path], list(path.parent.iterdir()))
 
+    def test_recovery_distinguishes_boolean_and_numeric_evidence(self):
+        self.assertNotEqual(run._typed_result({"v": [True]}), run._typed_result({"v": [1]}))
+
     def test_overlapping_patterns(self):
         for order in ([1, 2], [2, 1]):
             run.match(["~unordered", "~any", 1], order)

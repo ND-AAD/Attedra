@@ -1,9 +1,5 @@
 # Attedra
 
-**Attedra 0.2.0 · 13 December 2026** · [Changes](CHANGELOG.md) · [Verification and limits](CONFORMANCE.md)
-
-This source package retains the 0.2.0 specification and its wire versions. See the [transaction and removal rules](conformance/README.md#9-test-isolation-and-transactions) before using an existing base account.
-
 Attedra is an open data model that follows the changes and conflicts in what several sources assert about the same things, and from those assertions builds the record of a project. It is meant for any work in which several parties make claims about the same items on their own schedules and often disagree. Its examples come from building design and construction, where drawings, schedules, specifications, meeting minutes and submittals describe the same doors, rooms and equipment on different clocks.
 
 Attedra preserves the source of every assertion. Every statement has four coordinates.
@@ -14,13 +10,25 @@ Attedra preserves the source of every assertion. Every statement has four coordi
 
 From that structure the model derives what changed, who disagrees, what was required, what has been fulfilled, what was withdrawn and what was reviewed. Most importantly, it derives **what still remains to be done**.
 
-> **0.2.0 specification · 12 December 2026.** Read the [common rules](Attedra_Specification.md) with [§13 Design options](Design_Options.md). The reference includes the PostgreSQL base implementation, a versioned wire adapter, a native storage contract and an executable model of direct option decisions. [Coverage and limits](CONFORMANCE.md) identify what each check establishes. Full option conformance remains unverified.
+> **Attedra 0.3.0 · 13 December 2026.** The [common rules](Attedra_Specification.md) and [§13 Design options](Design_Options.md) remain the 0.2.0 specification. This release adds chained comparisons, native decision history and an offline coordination assistant. It includes the [independent review suite](conformance/review/README.md) and a [study of disputed claims and their supporting records](conformance/test_issue_order.py). See the [current results and limits](CONFORMANCE.md) and [account upgrade procedure](conformance/MAINTENANCE.md#verification-failure-and-rollback).
+
+## Try the coordination study
+
+Open the [North Quay walkthrough](examples/north-quay.html) locally or run these commands from the project root with Python 3.12. The study uses synthetic data and runs offline.
+
+```sh
+python3 -B scripts/coordination_agent.py --stage options "Which option should we recommend?"
+python3 -B scripts/coordination_agent.py --stage partial "Which approved changes have yet to appear in issued documents?"
+python3 -B scripts/coordination_agent.py --interactive
+```
+
+[Inspect the chain](conformance/CHAINS.md) · [Read the agent contract](conformance/AGENT.md) · [Use the native store and rehearse recovery](conformance/NATIVE.md) · [Understand scaling](SCALING.md)
 
 ## What changes with a design option
 
 A drawing shows a door without a seal. A designer proposes a seal on Tuesday. On Thursday the minutes direct A-501 to issue it. On Friday A-501 revises the drawing. On Thursday a **base** read still shows the original door, the **directed** design shows the required seal, and the **governing** read reports that A-501 owes a revision. Capture occurs on Friday and cites the actual drawing issue.
 
-[Run the option example](conformance/OPTIONS.md) or start with [the worked directive](Design_Options.md#139-example-directive-and-capture). The decision model uses ordered events for small examples. It leaves the base store unchanged.
+[Run the option example](conformance/OPTIONS.md) or start with [the worked directive](Design_Options.md#139-example-directive-and-capture). The reference implementation uses integer event ticks, with explicit ordering where known. The legacy store stays separate.
 
 ## The model in one page
 
@@ -74,6 +82,7 @@ bash scripts/run_conformance.sh
 **Options:**
 - Set `ATTEDRA_PG_PORT` to use a port other than 55432.
 - Pass fixture-name fragments to run a subset. Subsets write `conformance/results.subset.json` so the full evidence is preserved.
+- A full run also checks the [independent suite](conformance/review/README.md) before running the base fixtures. Use `bash scripts/run_conformance.sh --review` to run only that suite without replacing results. The [current independent results](conformance/review.results.json) are separate from the original five-build comparison.
 
 [`CONFORMANCE.md`](CONFORMANCE.md) records the results for this release, with the exact environment and package hash.
 
@@ -122,9 +131,9 @@ Read names, arguments and result shapes are in `conformance/README.md` §5.
 
 ## Roadmap
 
-The next specification draft, **0.3.0**, concerns chained assertions and an agent interface. Consider a door detail that clashes with an acoustic specification only through the door schedule and STC plan. Sourced references and rules can bring the two positions to the same door. Connections continue to define scope. This revision includes no chain engine or agent runtime.
+The native profile now keeps [persistent dependency indexes and resumable history](conformance/MAINTENANCE.md) within an account. Broad changes can still require full replay. Further work includes wider temporal coverage, costs on highly connected projects and independent history checks. Read [the limits](conformance/NATIVE.md) before evaluating a deployment.
 
-Shared obligations, identity continuity after replacement, and application ending policies in participant perspectives remain deferred under §11.2. A full native option writer and per-address transition audit are prerequisites for claiming 0.2.0 implementation conformance.
+Shared obligations, identity continuity after replacement and application ending policies in participant perspectives remain deferred under §11.2.
 
 ## License
 

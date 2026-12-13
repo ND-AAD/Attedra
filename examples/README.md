@@ -1,5 +1,7 @@
 # Worked examples
 
+Open [North Quay](north-quay.html) for a seven-stage study, or inspect [the source data](coordination.py). Run `python3 -B scripts/build_walkthrough.py` from the root to regenerate the embedded evidence and assistant answers. The room arrangement is schematic. All requirements come from the fictional project.
+
 For the 0.2.0 design option workflow, see [Door 105 from proposal to capture](../conformance/OPTIONS.md) and [the decision and its four records](../Design_Options.md#139-example-directive-and-capture). The mappings below exercise the common base rules.
 
 Section 12 of the specification gives worked examples, each with its inputs and its required outcome. Every example has an executable form in the conformance suite. This page lists the fixtures keyed to each example, so you can read the JSON next to the prose.

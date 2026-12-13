@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 · 13 December 2026
+
+- Follow chained assertions across documents. Compare the queue and SQL evaluators against 164 schedules with known feasible orders. Keep the evidence for each possible outcome and leave disputed endings open.
+- Store native decisions, exact duties, admission receipts and historical periods in PostgreSQL. Verify archives in a separate store and compare incremental updates with full replay.
+- Add an offline coordination assistant and a separate proposal host. Check access before model delivery and bind approvals to the reviewed task and account.
+- Include the North Quay walkthrough, independent review suite and recovery checks. See [verification and limits](CONFORMANCE.md) and [upgrade instructions](conformance/MAINTENANCE.md#verification-failure-and-rollback).
+
+The common rules and design options remain at specification version 0.2.0. The 0.3.0 reference implementation extends the executable examples. Full §10.5 conformance remains unverified.
+
 ## 0.2.0 · 13 December 2026
 
 **Specification**

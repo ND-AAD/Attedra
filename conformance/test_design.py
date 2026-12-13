@@ -408,6 +408,40 @@ class Decisions(unittest.TestCase):
             self.assertEqual("number_out_of_range", rejected.exception.code)
         self.assertFalse(self.d.read(1))
 
+    def test_O14_corrected_bound_proposal_reports_drift_without_revalidating_admission(self):
+        self.line("X")
+        origin = self.issue(1, "X", "oak", "consultant")
+        proposal = Field("door", "consultant", "finish")
+        decision = self.order("X", 2, by={proposal: "sheet"})
+        self.d.correct(q("correction", 3), 3, origin, erroneous=True)
+        prior, current = self.d.drift(decision)[FINISH]
+        self.assertEqual("oak", prior.value)
+        self.assertIsNone(current)
+        self.assertEqual(["oak"], self.values(3, DIRECTED))
+        with self.assertRaisesRegex(WriteError, "invalid_binding"):
+            self.order("X", 4, by={proposal: "sheet"})
+
+    def test_O17_registration_checks_the_address_before_returning_a_canonical_match(self):
+        self.line("A")
+        self.line("B")
+        first = self.d.register(q("first", 1), 1, "P", ["A"])
+        second = self.d.register(q("second", 2), 2, "P", ["B"])
+        for members in (["A"], []):
+            with self.assertRaisesRegex(WriteError, "occupied"):
+                self.d.register(q("second", 3), 3, "P", members)
+        self.assertEqual({"B"}, self.d.selection("P", second, 4))
+        self.assertEqual(first, self.d.register(q("alias", 4), 4, "P", ["A", "A"]))
+
+    def test_O17_combination_and_registration_have_distinct_addresses(self):
+        self.line("A")
+        self.line("B")
+        self.d.declare(q("K", 1), 1, "P", parents=["A", "B"], combination=True)
+        with self.assertRaisesRegex(WriteError, "occupied"):
+            self.d.register(q("K", 2), 2, "P", ["A", "B"])
+        self.d.register(q("AB", 3), 3, "P", ["A", "B"])
+        with self.assertRaisesRegex(WriteError, "occupied"):
+            self.d.declare(q("AB", 4), 4, "P", parents=["A", "B"], combination=True)
+
     def test_O07_08_stale_simulation_never_changes_work(self):
         self.line("X")
         base = self.issue(1)

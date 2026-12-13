@@ -6,12 +6,13 @@
   "BLOCKED": 0
  },
  "total": 427,
+ "recovery": "per-fixture legacy to quad to fresh legacy, including transition audit unless opted out",
  "environment": {
   "postgresql": "18.6 (Debian 18.6-1.pgdg13+2)",
   "image": "postgres@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336",
   "python": "3.12.13",
   "psycopg": "3.3.6",
-  "package_sha256": "3a6c8ea4b246393ddb72d416c40ecf5c92b498edb2ad92e9b45cd98f9f39a237"
+  "package_sha256": "1907b89dc3df0666ea056c759b158cf5ddb3ae90a5a941799c316a0717351922"
  },
  "results": [
   {
