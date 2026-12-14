@@ -2,6 +2,8 @@
 
 **14 December 2026 · Reference implementation against the 0.2.0 specification**
 
+The [0.3.0 specification draft](specification/0.3.0-draft/README.md) has its own [comparison with this reader](specification/0.3.0-draft/Comparison.md). Its proposed requirements and observed gaps are outside the release totals below.
+
 **Reference implementation for supervised evaluation.** This patch addresses participant visibility, history and review boundaries, record interchange and current work in a new session. Check the ordering, ownership and exact selectors of existing work on a separate database copy before switching readers. The common model and schemas remain at 0.2.0.
 
 **Both chain evaluators give the correct outcome and citations for 164 tested issue schedules.** All 32 independent methods that failed on dev2 continue to pass. The independent suite ran the same 69 methods against 0.3.3, with no skips or errors. The [original review and its release concerns](conformance/review/README.md) describe the earlier builds. The [original matrix](conformance/review/matrix.json) remains unchanged.
