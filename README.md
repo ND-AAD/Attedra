@@ -10,7 +10,7 @@ Attedra preserves the source of every assertion. Every statement has four coordi
 
 From that structure the model derives what changed, who disagrees, what was required, what has been fulfilled, what was withdrawn and what was reviewed. Most importantly, it derives **what still remains to be done**.
 
-> **Attedra 0.3.0 · 13 December 2026.** The [common rules](Attedra_Specification.md) and [§13 Design options](Design_Options.md) remain the 0.2.0 specification. This release adds chained comparisons, native decision history and an offline coordination assistant. It includes the [independent review suite](conformance/review/README.md) and a [study of disputed claims and their supporting records](conformance/test_issue_order.py). See the [current results and limits](CONFORMANCE.md) and [account upgrade procedure](conformance/MAINTENANCE.md#verification-failure-and-rollback).
+> **Attedra 0.3.1 · 14 December 2026.** This reliability patch corrects how the reference tracks outstanding work, checks issuer bindings and protects evidence during removal. It also tightens the base Session’s [compact ID rules](conformance/README.md#4-references-in-results-and-steps). The [common rules](Attedra_Specification.md) and [§13 Design options](Design_Options.md) remain at 0.2.0. See the [changes](CHANGELOG.md), [verification and known limits](CONFORMANCE.md) and [account upgrade guidance](CONFORMANCE.md#what-to-do-with-an-earlier-account).
 
 ## Try the coordination study
 
@@ -66,7 +66,7 @@ Each fixture is a readable JSON file in `conformance/fixtures/`, made of steps (
 
 ## Running the reference checks
 
-**Requirements:** Docker, and [uv](https://docs.astral.sh/uv/). uv provides Python 3.12 and psycopg 3.3.6 on demand.
+Run these checks from a source checkout with Docker and [uv](https://docs.astral.sh/uv/). uv provides Python 3.12 and psycopg 3.3.6 on demand. The disposable database helper reads [schema.sql](reference/schema.sql) and [quad_schema.sql](reference/quad_schema.sql) from the checkout. The Python wheel contains the library only.
 
 ```bash
 bash scripts/run_conformance.sh

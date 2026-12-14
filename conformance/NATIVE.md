@@ -75,4 +75,6 @@ Switch back to the paired legacy schema and reader for legacy recovery. Keep any
 
 A forward copy requires a triple source and a quad destination. A reverse copy requires the opposite layouts and an entirely legacy account. A snapshot containing only legacy Items still needs the legacy reader. A mismatched pair fails with `schema_mismatch` before conversion.
 
+Since 0.3.1 each wire `@bindings` entry must name an exact proposal in the directive’s basis and among the active origins of the selected design at admission. A superseded context or a different option cannot redirect the issuer, even when the assigned issuer already agrees. Verification of an older receipt with an inapplicable binding can fail. Keep the original reader and inspect the directive before migrating.
+
 The 0.3.0 reader accepts a complete list of coequal `from` selectors and the `kind`, `connection` and `target` spellings of required acts in §13.3. Typed directives retain their complete origins. Existing dev1 typed receipts use their original projection during verification. Replay still checks every admission and period boundary. Earlier wire decisions with incomplete or contradictory origins may fail verification. Keep the matching reader and source database, inspect the cause and reconcile the records separately. Never edit a historical receipt to force import.

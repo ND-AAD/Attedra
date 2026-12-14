@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1 · 14 December 2026
+
+- Reopen affected work when a correction or withdrawal changes who qualifies to fulfill it. Protect supporting criteria in removal plans even when a submission gives the wrong value.
+- Validate a directive’s issuer binding against the active proposal, including its option, context and property. This also applies when the issuer already agrees.
+- Keep tied statement corrections ambiguous when they imply different outcomes. Propagate revised values through nested corrections.
+- Respect explicit order through intervening records for tied events. Report conflicting dates and preserve uncertainty when connection order can change the work in scope.
+- Reject ambiguous base IDs and refuse whole-record reads and removal plans that would silently drop a selector. Check the [compact reference rules](conformance/README.md#4-references-in-results-and-steps) before upgrading.
+- Check the task deadline again after the authorization callback. If the task expired while waiting, keep the coordination menu away from the provider.
+
 ## 0.3.0 · 13 December 2026
 
 - Follow chained assertions across documents. Compare the queue and SQL evaluators against 164 schedules with known feasible orders. Keep the evidence for each possible outcome and leave disputed endings open.

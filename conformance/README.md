@@ -78,6 +78,10 @@ Instants are strings in spec 4.2.1 form. Items, contexts and sources are always 
 
 ## 4. References in results and steps
 
+The base Session reserves `|`, `#`, `^support:` and `->` in Item IDs, including assertion coordinates and connection endpoints. A write with one of these sequences fails with `10.2.4`. Labels, kinds, property names and native quad IDs have no such restriction. The Session treats percent signs literally.
+
+The whole-record arguments below require an unambiguous address. A selector, malformed address or legacy Item ID that collides with a record address returns `not_found` for those reads and `refused` for removal. Before upgrading, check existing IDs for reserved sequences. Retain the old reader and original records for reconciliation. The new reader does not rename IDs or rewrite stored references.
+
 - An Assertion reference is written as the compact string `"item|context|source"`, for example `"door-101|arch-50cd|a-601"`.
 - A selector is appended as `"#property"` (`"door-101|e1|a-601#finish"`) or as `"^support:<expectation ref>"` (with an optional `"#property"` after it).
 - An Item is its id string. A Connection is `"from->to"`.
@@ -138,8 +142,11 @@ Any other policy name is not implemented. The reference still reads the end acts
 - `excluded`: on every result evaluated in a participant perspective, the compact references of the records the perspective excluded, sorted (4.6.1, 9.7.2).
 - `unsupported`: the compact references, sorted, of the extension records the read encountered (10.4.2, 9.6.1). These are Assertions with an undefined `@action`, or carrying an undefined `@` member (10.4.1), that are about the read's subjects or that target records about them. For `story`, they are those that target the story or its detections. A read's subjects are the Items named in its arguments, the subject of the expectation it reads, or, for a scoped read, the scope's members.
 - `discrepancies`: `[{"discrepancy": "ordinal_order_disagrees_with_publication", "milestones": [<ids, sorted>]}]`, when the read's evaluation orders milestones of one schedule whose ordinal order disagrees with their publication instants (4.3.4).
+- When explicit `@after` conflicts with disjoint dates, date order governs. A comparison that encounters this conflict includes `{"discrepancy": "after_disagrees_with_time", "record": ref, "after": ref}` in `discrepancies`. At a tie, sequence evidence can pass through an intervening statement about another property.
 - `competing_publications`: on `source_position`, `[{"record": ref, "competing": [refs]}]` for each of the source's statements about the subject at a milestone with competing publication instants, listing the competing publication Assertions (4.4.1).
 - `ambiguous`: on `conflicts`, the pairs whose comparison depends on an unspecified order (see `conflicts`).
+- When lifecycle order affects adjacency or a requested history (§4.5.3), `adjacency` reports `"ambiguous": {"from->to": [refs]}` with the competing acts. It omits unresolved histories and lists only definite active neighbours. A Connection's `exact` properties and derivation include the same sorted references in `ambiguous`, use `null` for an unresolved `disconnected` flag and omit uncertain cycle details.
+- Scoped reads report `"ambiguous_scope": {"items": [ids], "connections": {"from->to": [refs]}}` when reachability depends on lifecycle order. Open work, stories and distributed records whose inclusion depends on these paths appear in `ambiguous`. Counts and transition checks cover definite members. Another active path settles membership.
 
 | `read` | `args` | Result |
 |---|---|---|

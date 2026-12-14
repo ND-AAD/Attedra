@@ -12,7 +12,7 @@
   "image": "postgres@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336",
   "python": "3.12.13",
   "psycopg": "3.3.6",
-  "package_sha256": "1907b89dc3df0666ea056c759b158cf5ddb3ae90a5a941799c316a0717351922"
+  "package_sha256": "94035b18a2e75bf3b15dd057f58ed66af25853b59e6c4285e983c00fc579f645"
  },
  "results": [
   {

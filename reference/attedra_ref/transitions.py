@@ -388,6 +388,12 @@ def _expectation_periods(acc: Account, rec: Rec, prop: str, view: View | None, s
     ps, _ = e.periods(prop, cutoff)
     if not ps:
         return []
+    ties = e.correction_ties(prop, cutoff)
+    if ties:
+        records = [assertion_ref(t) for t in sorted(t for ts in ties.values() for t in ts)]
+        lists = [_expectation_periods(branch.acc, branch.rec, prop, branch.view, sched)
+                 for branch in e.correction_resolutions(ties)]
+        return _merge_period_lists(lists, records)
     cands, _ = e.candidates(prop, cutoff)
     definite = [c for c in cands if c.status is True]
     maybe = [c for c in cands if c.status is None]

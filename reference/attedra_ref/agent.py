@@ -124,6 +124,9 @@ class CoordinationAgent:
         if not allowed:
             self._revoked = True
             raise WriteError("unavailable")
+        # Authorization can block until the task has already expired. Check
+        # the deadline again before releasing a result or calling a provider.
+        ensure(self._clock() < self._expiry, "expired_snapshot")
 
     def _label(self, name):
         return self._labels.get(name, name.replace("_", " "))

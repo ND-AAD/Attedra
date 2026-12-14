@@ -11,9 +11,18 @@ import psycopg
 from attedra_ref.api import Session
 from attedra_ref.errors import WriteError
 from attedra_ref.scratch import scratch_store
+from attedra_ref.values import compact_ref, parse_compact, parse_record
 
 
 class HarnessTests(unittest.TestCase):
+    def test_compact_selector_preserves_separator_text_in_property(self):
+        target = {"@ref": "assertion", "item": "door", "context": "issued", "source": "sheet"}
+        for extra in ({}, {"support": target}):
+            ref = {**target, **extra, "property": "rating#1|A^support:detail->door"}
+            text = compact_ref(ref)
+            self.assertEqual(ref, parse_compact(text))
+            self.assertIsNone(parse_record(text))
+
     @unittest.skipUnless(os.environ.get("ATTEDRA_DSN"), "requires a PostgreSQL test database")
     def test_fixed_snapshot_rejection_preserves_caller_transaction(self):
         with scratch_store(os.environ["ATTEDRA_DSN"]) as dsn, psycopg.connect(dsn) as conn:
@@ -180,6 +189,64 @@ class BaseIntegrityTests(unittest.TestCase):
             with self.subTest(target=text):
                 self.assertEqual("refused", self.session.plan_removal(text)["status"])
         self.assertEqual("planned", self.session.plan_removal(self.target)["status"])
+
+    def test_base_ids_cannot_be_mistaken_for_compact_syntax(self):
+        s = self.session
+        for token in ("#", "|", "^support:", "->"):
+            name = "sheet" + token + "CD"
+            with self.subTest(token=token):
+                with self.assertRaises(WriteError) as invalid:
+                    s.create_item(name, "document")
+                self.assertEqual("10.2.4", invalid.exception.code)
+                with self.assertRaises(WriteError) as invalid:
+                    s.assert_("door", "issued", name, '{"finish":"pine"}')
+                self.assertEqual("10.2.4", invalid.exception.code)
+        s.create_item("sheet%23CD", "document#kind")
+        receipt = s.assert_("door", "issued", "sheet%23CD", '{"finish":"pine"}')
+        reopened = Session(self.enterContext(psycopg.connect(self.dsn)))
+        self.assertEqual("pine", reopened.read("exact", {"ref": receipt["ref"]})["values"]["finish"])
+        self.assertEqual("oak", reopened.read("exact", {"ref": self.target})["values"]["finish"])
+
+    def test_legacy_ambiguous_receipts_never_return_a_shorter_record(self):
+        s = self.session
+        with self.conn.transaction():
+            for name in ("sheet#CD", self.target):
+                self.conn.execute("INSERT INTO items (id, kind) VALUES (%s, 'document')", (name,))
+            self.conn.execute("""INSERT INTO assertions (item_id, context_id, source_id, "values")
+                                 VALUES ('door', 'issued', 'sheet#CD', '{"finish":"pine"}')""")
+        for text in (self.target + "#CD", self.target + "^support:" + self.target,
+                     self.target + "|B", self.target):
+            with self.subTest(ref=text):
+                self.assertEqual("not_found", s.read("exact", {"ref": text})["status"])
+                self.assertEqual("refused", s.plan_removal(text)["status"])
+        self.assertEqual("found", s.read("item", {"id": self.target})["status"])
+        with self.assertRaises(WriteError) as replay:
+            s.assert_("door", "issued", "sheet", '{"finish":"oak","width":910}')
+        self.assertEqual("10.2.4", replay.exception.code)
+
+    def test_after_orders_tied_statements_transitively_without_reversing_dates(self):
+        s = self.session
+        for name, day in (("middle", 1), ("last", 1), ("early", 2), ("later", 3)):
+            s.create_item(name, "event", definition={
+                "@context": {"role": "event", "at": f"2026-01-0{day}Z"}})
+
+        def put(context, after, **values):
+            s.assert_("door", context, "sheet", json.dumps(
+                {**values, "@after": {**self.ref, "context": after}}))
+
+        def position():
+            return s.read("source_position", {"subject": "door", "source": "sheet",
+                                              "frame": {"cutoff": "2026-01-04Z"}})
+
+        put("middle", "issued", width=920)
+        put("last", "middle", finish="pine")
+        self.assertEqual("pine", position()["properties"]["finish"]["value"])
+        s.assert_("door", "later", "sheet", '{"finish":"ash"}')
+        put("early", "later", finish="paint")
+        result = position()
+        self.assertEqual("ash", result["properties"]["finish"]["value"])
+        self.assertIn({"discrepancy": "after_disagrees_with_time", "record": "door|early|sheet",
+                       "after": "door|later|sheet"}, result["discrepancies"])
 
     def test_opaque_adapter_evidence_protects_records(self):
         from attedra_ref.adapter import OPAQUE, from_native, to_legacy

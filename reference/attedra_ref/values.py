@@ -260,6 +260,29 @@ def item_ref(item_id: str) -> dict:
 # Compact forms (conformance README §4) ---------------------------------------------------
 
 
+def compact_id(value: str) -> bool:
+    """An unambiguous coordinate in the base Session's compact grammar."""
+    return (isinstance(value, str) and bool(value)
+            and not any(token in value for token in ("\x00", "|", "#", "^support:", "->")))
+
+
+def parse_record(text: str) -> dict | None:
+    """Whole records only. Never discard a selector to recover a shorter address."""
+    if not isinstance(text, str):
+        return None
+    if "|" in text:
+        parts = text.split("|")
+        if len(parts) == 3 and all(map(compact_id, parts)):
+            return assertion_ref(tuple(parts))
+    elif "->" in text:
+        parts = text.split("->")
+        if len(parts) == 2 and all(map(compact_id, parts)):
+            return {"@ref": "connection", "from": parts[0], "to": parts[1]}
+    elif compact_id(text):
+        return item_ref(text)
+    return None
+
+
 def compact(triple: tuple[str, str, str], prop: str | None = None) -> str:
     s = f"{triple[0]}|{triple[1]}|{triple[2]}"
     return s + (f"#{prop}" if prop is not None else "")
@@ -290,7 +313,7 @@ def compact_ref(ref: dict) -> str:
 def parse_compact(text: str) -> dict:
     """Parse a compact reference string into a reference object. ``a|b|c`` is an Assertion,
     ``a->b`` a Connection and a bare id an Item."""
-    if "^support:" in text:
+    if "^support:" in text.partition("#")[0]:
         left, right = text.split("^support:", 1)
         prop = None
         if "#" in right:

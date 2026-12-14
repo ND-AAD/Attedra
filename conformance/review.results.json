@@ -8,7 +8,7 @@
     "python": "3.12.13"
   },
   "offline": false,
-  "source_sha256": "e9484335bc7b99d2904106ce9c7e61ea5817eca5d812a4cb5f33f330e68e267f",
+  "source_sha256": "351b6bd829db0a05f2073bea7c8c5786db80de4d0e23cb18ffc745028d8a6276",
   "suite_sha256": "3ee10896f2f9026ab6f06e9dc0741b47a02cec3944cce3a513ab6fd1705637e5",
   "tests": {
     "test_review_base.BaseReview.test_all_import_orders_sparse_updates_and_retroactive_correction": "pass",
@@ -81,5 +81,5 @@
     "test_review_native.NativeReview.test_wire_disconnect_and_reconnect_preserve_pair_history": "pass",
     "test_review_native.NativeReview.test_wire_registration_treats_members_as_a_set": "pass"
   },
-  "version": "0.3.0"
+  "version": "0.3.1"
 }

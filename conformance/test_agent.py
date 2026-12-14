@@ -319,6 +319,28 @@ class AgentAcceptance(unittest.TestCase):
         with self.assertRaisesRegex(WriteError, "unavailable"):
             b.review(package["handle"], "0" * 64)
 
+    def test_AG14_expiry_during_a_grant_check_blocks_delivery(self):
+        now = 0
+
+        def slow_grant():
+            nonlocal now
+            now += 1
+            return True
+
+        def timed_task(ttl):
+            return task(grant=slow_grant, clock=lambda: now, ttl=ttl)
+
+        deliveries = []
+
+        def provider(question, menu, tools, calls):
+            deliveries.append(now)
+
+        # Initial check, menu and final authorization each take one tick.
+        result = timed_task(3).run_model("report", provider)
+        self.assertEqual("expired_snapshot", result["error"]["code"])
+        self.assertEqual([], deliveries)
+        self.assertEqual("expired_snapshot", timed_task(1).menu()["error"]["code"])
+
     def test_AG15_pages_model_refusal_repair_and_outage(self):
         a = task(page_size=1)
         first = report(a)

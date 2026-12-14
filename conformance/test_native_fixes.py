@@ -5,6 +5,7 @@ import unittest
 
 import psycopg
 from attedra_ref.adapter import quad
+from attedra_ref.chains import as_ref
 from attedra_ref.design import Quad, Selector
 from attedra_ref.errors import WriteError
 from attedra_ref.native import NativeSession, item
@@ -26,6 +27,41 @@ class NativeBoundaries(unittest.TestCase):
     def fresh(self):
         dsn = self.enterContext(scratch_store(DSN, native=True))
         return self.enterContext(psycopg.connect(dsn))
+
+    def test_zero_difference_binding_needs_the_active_origin(self):
+        s = self.session
+        previous = Quad("door", "draft", "schedule", "A")
+        active = previous._replace(context="study")
+        other = active._replace(option="B")
+        for option in ("A", "B"):
+            s.declare(Quad(option, "declare", "owner", None), 0, "P", option + "-set")
+        s.state(previous, 1, {"seal": False})
+        s.state(active, 2, {"seal": True})
+        s.state(other, 2, {"seal": False})
+        s.state(BASE, 2, {"seal": True})
+
+        def record(proposal):
+            origin = as_ref(Selector(proposal, "seal"))
+            body = {
+                "@action": "direct_option", "@project": item("P"), "@option": item("A"),
+                "@frame": {"scope": item("P"), "cutoff": 3, "perspective": "record",
+                           "design": {"mode": "option", "project": "P", "option": "A"}},
+                "@basis": [origin], "@requires": [], "@targets": [],
+                "@bindings": [{"from": origin, "by": item("plan")}],
+            }
+            return dict(DECISION._asdict(), values=body)
+
+        self.assertEqual(1, len(s.difference("A", 3)))
+        for invalid in (other, previous):
+            with self.subTest(origin=invalid), self.assertRaisesRegex(WriteError, "invalid_binding"):
+                s.insert(record(invalid), at=3)
+        # Both failed admissions left this quad free for the matching proposal.
+        self.assertEqual(DECISION, s.insert(record(active), at=3))
+        with psycopg.connect(self.dsn) as conn:
+            reopened = NativeSession(conn)
+            self.assertEqual("captured", reopened.adoption(DECISION, 3)["standing"])
+            self.assertEqual([], reopened.adoption(DECISION, 3)["duties"])
+            self.assertFalse(any(reopened.audit().values()))
 
     def test_cancelled_and_parallel_plans_cannot_remove_a_new_admission(self):
         s = self.session

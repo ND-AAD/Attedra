@@ -98,12 +98,15 @@ def directive(a, q, at, body):
         unique([r for r in body["@basis"] if r.get("@ref") == "assertion"], selector)
     )
     by = {}
+    binding_origins = {}
     for binding in body.get("@bindings", []):
         source = selector(binding["from"])
         f = Field(source.ref.item, source.ref.source, source.prop)
-        check(source in basis and f not in by, "duplicate_binding")
+        check(source in basis and "support" not in binding["from"], "invalid_binding")
+        check(f not in by, "duplicate_binding")
+        binding_origins[f] = source
         by[f] = ident(binding["by"])
-    changes = d.difference(line, at, by)
+    changes = d._difference(line, at, by, admission=True, binding_origins=binding_origins)
     targets = unique(body["@targets"], selector)
     check(all(t.prop is None and t.ref.option is None for t in targets))
     remaining = set(changes)

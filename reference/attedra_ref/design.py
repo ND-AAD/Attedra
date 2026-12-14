@@ -694,7 +694,7 @@ class Design:
         """Compute the decision against issued base. 'by' maps a proposed field to its issuer."""
         return self._difference(line, at, by, admission=True)
 
-    def _difference(self, line, at, by, *, admission):
+    def _difference(self, line, at, by, *, admission, binding_origins=None):
         self._line(line, at)
         lines = self._parents(line) | {line}
         # Automatic combination lines are preview-only until explicitly directed.
@@ -707,6 +707,12 @@ class Design:
                 _require(isinstance(field, Field) and not field.edge and isinstance(issuer, str) and issuer
                          and field in selected and any(o.ref.option for p in selected[field] for o in p.origins),
                          "invalid_binding")
+                # A wire binding names an exact proposal. Check it before the
+                # issuing source can make the difference disappear.
+                if binding_origins is not None:
+                    origin = binding_origins[field]
+                    _require(origin.ref.option is not None and
+                             any(origin in p.origins for p in selected[field]), "invalid_binding")
         changes = {}
         for f, candidates in selected.items():
             if not any(o.ref.option for p in candidates for o in p.origins):
