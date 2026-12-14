@@ -4,7 +4,7 @@
 
 The design goal is a reliable handoff. One application records a decision. A second application, or an agent starting a new task, can establish which parts were carried out and cite the evidence for each answer. The project record has to survive a change of software, model or team.
 
-This guide describes the **0.3.2 reference implementation** and identifies the parts of that goal still under investigation. The **0.2.0 specification** defines the common contract.
+This guide describes the **0.3.3 reference implementation** and identifies the parts of that goal still under investigation. The **0.2.0 specification** defines the common contract.
 
 ## What belongs where
 
@@ -61,9 +61,11 @@ Choose the entry point that matches the records. The two PostgreSQL profiles use
 | [`Design`](reference/attedra_ref/design.py) | Small in-memory histories, option studies and offline examples | [Worked options](conformance/OPTIONS.md) and [format adapter](reference/attedra_ref/adapter.py) |
 | [`NativeSession`](reference/attedra_ref/native.py) | Persistent quad identities, typed and wire admission, decision history and replay | [`quad_schema.sql`](reference/quad_schema.sql), [`maintenance.sql`](reference/maintenance.sql) and [native setup](conformance/NATIVE.md) |
 
+A fresh native session can read the latest direct work for one project from its checkpoint. The writer builds those frames and the reader checks the admission head, dependency metadata, version and digest. Earlier cuts and missing or stale data use replay. The full audit compares the cached work with a reconstruction. The project may still depend on account-wide base evidence.
+
 Keep a separate account for each independent trust boundary. Projects that share a source library or obligations must be checked together in the same account. A project identifier alone grants no access.
 
-For an upgrade, retain the original reader, database, trusted archive and any application ledger. Restore to an empty schema or rehearse the upgrade on a separate copy. Check exact selectors, histories and outstanding work at matching cutoffs. Follow the [checkpoint version 5 and rollback procedure](conformance/MAINTENANCE.md#verification-failure-and-rollback). A matching digest verifies bytes. Authority and authenticity depend on how the host obtained and protected them.
+For an upgrade, retain the original reader, database, trusted archive and any application ledger. Restore to an empty schema or rehearse the upgrade on a separate copy. Check exact selectors, histories and outstanding work at matching cutoffs. Follow the [checkpoint version 6 and rollback procedure](conformance/MAINTENANCE.md#verification-failure-and-rollback). A matching digest verifies bytes. Authority and authenticity depend on how the host obtained and protected them.
 
 ## How an agent uses the record today
 

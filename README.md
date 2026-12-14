@@ -6,7 +6,7 @@ A team approves a change to Door 105. The hardware schedule is revised. The door
 
 [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Specification](Attedra_Specification.md) · [Design options](Design_Options.md) · [Verification](CONFORMANCE.md)
 
-**Reference implementation 0.3.2 · 14 December 2026.** This patch improves issue ordering, shared obligations, conflict histories, previews and the coverage reported for a question. The **specification remains at 0.2.0**. See the [changelog](CHANGELOG.md) and [upgrade and rollback instructions](conformance/MAINTENANCE.md#verification-failure-and-rollback) before trying an existing account.
+**Reference implementation 0.3.3 · 14 December 2026.** This patch keeps participant reads within scope, separates changed evidence from earlier reviews and preserves issuer and ordering information across readers. A new session can retrieve current work from a verified project checkpoint. The **specification remains at 0.2.0**. See the [changelog](CHANGELOG.md) and [upgrade and rollback instructions](conformance/MAINTENANCE.md#verification-failure-and-rollback) before trying an existing account.
 
 ## Follow one decision
 

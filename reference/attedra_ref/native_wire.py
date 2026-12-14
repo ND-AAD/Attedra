@@ -4,6 +4,7 @@ from . import adapter
 from .chains import validate_values
 from .design import Field, Selector, _typed
 from .errors import WriteError
+from .instants import parse_instant
 from .values import iter_refs, normalize
 
 
@@ -106,7 +107,9 @@ def directive(a, q, at, body):
         check(f not in by, "duplicate_binding")
         binding_origins[f] = source
         by[f] = ident(binding["by"])
-    changes = d._difference(line, at, by, admission=True, binding_origins=binding_origins)
+    changes = d._difference(
+        line, at, by, admission=True, binding_origins=binding_origins
+    )
     targets = unique(body["@targets"], selector)
     check(all(t.ref.option is None for t in targets))
     remaining = set(changes)
@@ -137,7 +140,10 @@ def directive(a, q, at, body):
                 # Only a genuine generated selector from a verified directive
                 # can stand in for an explicitly submitted expectation.
                 internal = a.resolved_units.get(t)
-                check(rec and a.published_units.get(internal) == t, "unresolved_expectation")
+                check(
+                    rec and a.published_units.get(internal) == t,
+                    "unresolved_expectation",
+                )
                 # O51 permits independent project supports of the same duty.
                 # Design.direct checks the adopting line's project and liveness.
                 admitted_at = d._account[internal.ref].at
@@ -164,7 +170,9 @@ def directive(a, q, at, body):
         whole = {None} if value is None else set(value)
         listed = {t.prop for t in targets if t.ref == ref}
         required = {s.prop for s in used if s.ref == ref}
-        check(required == (whole if listed == {None} else listed), "incomplete_directive")
+        check(
+            required == (whole if listed == {None} else listed), "incomplete_directive"
+        )
         if required != whole:
             partial.update(Selector(ref, p) for p in required)
     if partial:
@@ -277,7 +285,28 @@ def translate(a, q, at, body, expectation):
     raise WriteError("unsupported_control")
 
 
-def insert(a, record, at, expectation=False):
+def _check_control(body):
+    """Extra checks on new admissions. Old receipts retain their original bytes."""
+    action = (body or {}).get("@action")
+    if action == "declare_set" and "@steward" in body:
+        ident(body["@steward"])
+    if action == "direct_option":
+        # The host resolves contextual cutoffs (e.g. milestones) into ticks.
+        # A fixed timestamp is also supported by the §13.9 example.
+        cutoff = body["@frame"]["cutoff"]
+        check(type(cutoff) is int or parse_instant(cutoff) is not None, "invalid_frame")
+    if action:
+        for ref in iter_refs(body.get("@basis", [])):
+            if ref["@ref"] == "artifact":
+                check(
+                    ref["id"].strip()
+                    and isinstance(ref.get("edition"), str)
+                    and ref["edition"].strip(),
+                    "invalid_basis",
+                )
+
+
+def insert(a, record, at, expectation=False, *, _stored=None):
     check(type(at) is int and type(expectation) is bool, "invalid_event")
     row = adapter.from_native(record)
     q = adapter.quad(row)
@@ -297,6 +326,8 @@ def insert(a, record, at, expectation=False):
         if r["@ref"] == "assertion":
             a.validate_selector(r)
     try:
+        if _stored is None or "profile" in _stored[2]:
+            _check_control(body)
         op, args, kwargs = translate(a, q, at, body, expectation)
         if "@after" in (body or {}):
             check(op in ("state", "connection", "direct"))
@@ -310,6 +341,6 @@ def insert(a, record, at, expectation=False):
                 # The receipt keeps the original payload. Only the domain values
                 # belong in the Design event, where order has its own field.
                 args = ({k: v for k, v in body.items() if k != "@after"},)
-        return a.apply(op, (q, at, *args), kwargs, raw=body)
+        return a.apply(op, (q, at, *args), kwargs, raw=body, stored=_stored)
     except (KeyError, TypeError, AttributeError, IndexError) as exc:
         raise WriteError("invalid_control") from exc

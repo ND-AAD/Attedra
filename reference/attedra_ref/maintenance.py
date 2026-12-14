@@ -10,10 +10,12 @@ import json
 
 from . import chain_history, dependencies, design_history
 from .design import Quad
+from .errors import WriteError
 from .native_codec import pack, unpack
+from .values import parse_json_text
 
-# Earlier periods can differ in whole-issue order and ownership after adoption.
-VERSION = 5
+# Earlier histories can retain superseded reviews and duplicate conflict owners.
+VERSION = 6
 LIMIT = 8
 KINDS = ("direct", "chains")
 
@@ -37,7 +39,7 @@ def valid(cache, head, project):
     )
 
 
-def _save_cache(head, streams, project):
+def _save_cache(head, streams, project, work):
     bucket = {}
     schedule = {}
     for kind, checkpoints in streams.items():
@@ -47,9 +49,56 @@ def _save_cache(head, streams, project):
             bucket[key] = entry
             schedule[kind].append([tick, key])
     result = dict(
-        version=VERSION, head=head, project=project, points=schedule, states=bucket
+        version=VERSION, head=head, project=project, points=schedule, states=bucket,
+        work=work,
     )
     result["digest"] = fingerprint(result)
+    return result
+
+
+def _current_work(account, project, periods):
+    """Keep one bounded-in-time public work snapshot outside the archive.
+
+    Use the public selectors, including previously submitted expectation rows.
+    Rebuild just the last frame, never the whole sweep on an incremental write.
+    """
+    design = account.public_design()
+    tick = max((e.at for e in design._account.values()
+                if e.op not in ("correct", "issue", "distribute", "register")), default=None)
+    if tick is None:
+        return None
+    try:
+        frames, _ = design_history._frames(design, project, tick)
+    except WriteError as error:
+        if error.code == "unordered_control":
+            return None
+        raise
+    design_history._Sweep(periods).attach_reviews(design, project, tick, frames)
+    return [tick, pack(frames)]
+
+
+def current_work(conn, at, project, address):
+    """Use one database snapshot for the indexed head, invalidation and project."""
+    row = conn.execute(
+        """SELECT period_cache::text,
+                  (SELECT receipt->>'hash' FROM assertions
+                   WHERE admission IS NOT NULL ORDER BY admission DESC LIMIT 1)
+           FROM items WHERE id=%s AND period_cache IS NOT NULL
+           AND NOT EXISTS (SELECT FROM assertions
+                           WHERE admission IS NOT NULL AND dep_keys IS NULL)""",
+        (project,),
+    ).fetchone()
+    if row is None or row[1] is None:
+        return None
+    cache = parse_json_text(row[0])
+    if not valid(cache, row[1], project) or not cache.get("work"):
+        return None
+    tick, frames = cache["work"]
+    if at < tick:
+        return None
+    result = unpack(frames).get(address)
+    if result is not None and tick < at:
+        result.pop("review_ties", None)
     return result
 
 
@@ -231,7 +280,8 @@ def evaluate(a):
             stats["evaluated_ticks"] += details["evaluated"]
             stats["checkpoint_count"] += len(points)
         histories[project] = results
-        a.updated[project] = _save_cache(a.head, new, project)
+        work = _current_work(a, project, results["direct"])
+        a.updated[project] = _save_cache(a.head, new, project, work)
     return histories
 
 

@@ -1,26 +1,39 @@
-# Attedra 0.3.2 verification report
+# Attedra 0.3.3 verification report
 
 **14 December 2026 · Reference implementation against the 0.2.0 specification**
 
-**Reference implementation for supervised evaluation.** This patch covers five review findings and additional cases involving shared expectations. Check the ordering, ownership and exact selectors of existing work on a separate database copy before switching readers. The common model and schemas remain at 0.2.0.
+**Reference implementation for supervised evaluation.** This patch addresses participant visibility, history and review boundaries, record interchange and current work in a new session. Check the ordering, ownership and exact selectors of existing work on a separate database copy before switching readers. The common model and schemas remain at 0.2.0.
 
-**Both chain evaluators give the correct outcome and citations for 164 tested issue schedules.** All 32 independent methods that failed on dev2 continue to pass. The independent suite ran the same 69 methods against 0.3.2, with no skips or errors. The [original review and its release concerns](conformance/review/README.md) describe the earlier builds. The [original matrix](conformance/review/matrix.json) remains unchanged.
+**Both chain evaluators give the correct outcome and citations for 164 tested issue schedules.** All 32 independent methods that failed on dev2 continue to pass. The independent suite ran the same 69 methods against 0.3.3, with no skips or errors. The [original review and its release concerns](conformance/review/README.md) describe the earlier builds. The [original matrix](conformance/review/matrix.json) remains unchanged.
 
 ## 1. Results
 
-| Test group | Dev2 | Dev3 | 0.3.1 | 0.3.2 | Evidence |
-|---|---:|---:|---:|---:|---|
-| Unit and integration tests | 228 | 250 | 280 | 320 | All passed in each build |
-| Independent review | 37/69 | 69/69 | 69/69 | 69/69 | [Status of each method](conformance/review.results.json) |
-| PostgreSQL base fixtures | 427/427 | 427/427 | 427/427 | 427/427 | [All 18 families](conformance/results.json) |
-| Compatibility copies and restores | 427 | 427 | 427 | 427 | Compared transition audits at the original cutoff |
-| Additional ordering study per evaluator | Unmeasured | 82/164 | 164/164 | 164/164 | [Enumeration and expected evidence](conformance/test_issue_order.py) |
+| Test group | Dev2 | Dev3 | 0.3.1 | 0.3.2 | 0.3.3 | Evidence |
+|---|---:|---:|---:|---:|---:|---|
+| Unit and integration tests | 228 | 250 | 280 | 320 | 355 | All passed in each build |
+| Independent review | 37/69 | 69/69 | 69/69 | 69/69 | 69/69 | [Status of each method](conformance/review.results.json) |
+| PostgreSQL base fixtures | 427/427 | 427/427 | 427/427 | 427/427 | 427/427 | [All 18 families](conformance/results.json) |
+| Compatibility copies and restores | 427 | 427 | 427 | 427 | 427 | Compared transition audits at the original cutoff |
+| Additional ordering study per evaluator | Unmeasured | 82/164 | 164/164 | 164/164 | 164/164 | [Enumeration and expected evidence](conformance/test_issue_order.py) |
 
 The additional study checked 920 feasible orderings across 164 small schedules. On dev3, each evaluator gave 36 incorrect outcomes and cited an unattainable or incomplete set of supporting records in another 46 schedules. In this study, both chain evaluators carry an explicit order across subjects in the same communication. A withdrawal of one tied statement no longer removes a different candidate or makes its evidence interchangeable. Both methods matched the independent enumeration in every case. This is a bounded check. The chain enumeration and the new check of direct reads and joint outcomes each count as one project test.
 
 Each fixture ran once against a new schema and included the transition check. All 427 inputs are byte-identical to dev2. No fixture was skipped, blocked or failed. A comparison of audits preserves any unverified entries in the original result. It cannot independently validate the interpretation of those entries.
 
 The 0.2.0 release also passed all 16 applicable independent checks. Five checks requiring later APIs were skipped for that version. This corrects both outstanding failures in the archived 0.2.0 review build. To repeat the comparison, run `bash scripts/run_conformance.sh --review --source /path/to/0.2.0` from a 0.3.0 checkout.
+
+### 0.3.3 regression coverage
+
+The 35 added methods include the following checks. The independent suite and base fixtures are unchanged.
+
+| Checks | What a new reader must recover |
+|---|---|
+| [10 frame and identity tests](conformance/test_frame_fidelity.py) | Typed participant and milestone lookups, scoped listings, uncertain delivery and exact dependencies |
+| [11 history tests](conformance/test_history_fidelity.py) | The review that covered the original disagreement, all feasible ending dates, one owner under two supports and the link after cancellation |
+| [11 interchange tests](conformance/test_wire_fidelity.py) | Issuer and order, original receipts, admission versus review frame, and atomic rejection of invalid controls and unsafe projections |
+| [3 current work tests](conformance/test_current_work.py) | Results identical to full replay with admission loading disabled on eligible cold reads, plus fallback, backfill, rollback and rebuild |
+
+The fast path covers current direct work. It still checks the account head and dependency metadata. The [exchange table](conformance/NATIVE.md#exchange-coverage) lists operations that require a full receipt or host inputs.
 
 ### 0.3.2 reliability and query coverage
 
@@ -74,7 +87,9 @@ The counts describe test methods. More than one can expose the same defect. The 
 
 Keep the original reader and database together. For the base Session, check Item IDs against the [compact reference rules](conformance/README.md#4-references-in-results-and-steps) before switching. On a separate copy, run `transition_check` and compare stored Connection properties with the `derived` result of `exact`. Reconcile stale endings or lifecycle state against the original evidence. Installing the patch does not rewrite existing data.
 
-For native accounts, an earlier directive based on a mismatched issuer binding may fail admission replay. Keep its original receipt for review. Restore a trusted copy into an empty 0.3.2 schema and compare the full audit, exact history, outstanding duties and issuers at the same cutoff. On a separate physical copy of a 0.3.0 or 0.3.1 database, [rebuild the version 5 checkpoints and audit the copy](conformance/MAINTENANCE.md#verification-failure-and-rollback) before use. Rebuilding a cache cannot repair contradictory evidence in the original history. For an existing proposal ledger, run the separate [host installation](conformance/AGENT.md). An earlier pending approval without a task binding requires a fresh review and request key. Previously issued receipts remain available under host authorization.
+For native accounts, an earlier directive based on a mismatched issuer binding may fail admission replay. Keep its original receipt for review. Restore a trusted copy into an empty 0.3.3 schema and compare the full audit, exact history, outstanding duties and issuers at the same cutoff. On a separate physical copy of a 0.3.0, 0.3.1 or 0.3.2 database, [rebuild the version 6 checkpoints and audit the copy](conformance/MAINTENANCE.md#verification-failure-and-rollback) before use. Rebuilding a cache cannot repair contradictory evidence in the original history. For an existing proposal ledger, run the separate [host installation](conformance/AGENT.md). An earlier pending approval without a task binding requires a fresh review and request key. Previously issued receipts remain available under host authorization.
+
+Three synthetic 0.3.2 archives were rehearsed on separate empty schemas. North Quay retained its digest, recorded history and two, one and zero outstanding duties at ticks 6, 7 and 8. A second account retained the original issuer assignment and issue order through its receipts, exported with the same digest and passed audit after a 0.3.3 write. The third account recorded an oak versus steel review as still current after oak changed to pine. Restore returned `admission_unverified` and left the destination empty. Preserve that account with its original reader for reconciliation. There is no automatic rewrite of its issued history.
 
 Two synthetic archives created with 0.3.1 restored into separate empty schemas under 0.3.2. Both exported again with their original digests. Rebuilding the North Quay indexes and reopening the database preserved the recorded history and two, one and zero outstanding duties at ticks 6, 7 and 8. A mixed typed and wire account retained the original expectation selector and accepted a release through the earlier generated alias. Both audits were clean. These examples cover two specific histories.
 
@@ -84,7 +99,7 @@ In the earlier North Quay rehearsal, dev4 restored the dev2 archive with identic
 
 Run `bash scripts/run_conformance.sh` for all three suites. Use `bash scripts/run_conformance.sh --review -v` for just the independent methods. Full runs write separate reports. A fixture filter leaves the full reports intact.
 
-Tested package SHA-256 is `c78e7f90cda691c9c8a0c89ef24d0ae802200a444762136b9014dee6e5d7f519`. The [runner](conformance/run.py) hashes relative paths and contents of source, fixture and documentation files at the root and under conformance, examples, reference and scripts. It omits this report, generated outputs and bytecode caches. The [independent runner](conformance/review/run_review.py) uses its own narrower source fingerprint. The unchanged independent suite SHA-256 is `3ee10896f2f9026ab6f06e9dc0741b47a02cec3944cce3a513ab6fd1705637e5`.
+Tested package SHA-256 is `40a0d9c470c31a319493961f1a849be8bb908963343d4d1b14f9f0dbb57baed1`. The [runner](conformance/run.py) hashes relative paths and contents of source, fixture and documentation files at the root and under conformance, examples, reference and scripts. It omits this report, generated outputs and bytecode caches. The [independent runner](conformance/review/run_review.py) uses its own narrower source fingerprint. The unchanged independent suite SHA-256 is `3ee10896f2f9026ab6f06e9dc0741b47a02cec3944cce3a513ab6fd1705637e5`.
 
 The [common rules](Attedra_Specification.md) and [design options](Design_Options.md) remain at 0.2.0. These checks do not establish full §10.5 conformance, live provider behavior or production readiness. The native profile still relies on host-resolved identities, effective ticks and authority. Coverage of participant histories, interpretation, mixed endings and portable period acts remains partial. Both chain evaluators share resolution and comparison code. The question of a connection already active at the decision boundary after a late import remains outside the independent pass count.
 

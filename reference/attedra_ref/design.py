@@ -1013,7 +1013,7 @@ class Design:
                             if x.origins != y.origins:
                                 if frame != "option" or not x.origins < y.origins:
                                     return False
-                                if not all(self._events[o.ref].op == "direct"
+                                if not all(self._events[o.ref].op in ("direct", "support")
                                            for o in y.origins - x.origins):
                                     return False
                     return True
@@ -1344,7 +1344,11 @@ class Design:
                         listed_against_removal={}, answers={}, requests={}, duties={}, reviews={})
         if "limitation" in times[latest]:
             raise WriteError(times[latest]["limitation"])
-        return deepcopy(times[latest][address])
+        result = deepcopy(times[latest][address])
+        if latest < at:
+            # An unordered change on a review boundary is uncertain only there.
+            result.pop("review_ties", None)
+        return result
 
     def review(self, ref, at, project, family, *, mode="base", option=None):
         """Save the exact local story and positions seen. Matching text cannot inherit a review."""
@@ -1357,9 +1361,10 @@ class Design:
             return ref
         result = self.work(at, mode, project, option)
         _require(address in result["addresses"].get(family, ()), "invalid_target")
+        from .design_history import listed
         start = next(p["begin"]["at"] for p in self._periods[project]
                      if p["address"] == address and p["kind"] == "conflict" and p["unit"] == family
-                     and p["begin"]["at"] <= at and (not p["end"] or p["end"]["at"] > at))
+                     and listed(p, at))
         return self._add(Event(ref, at, "review", dict(project=project, family=family, address=address,
                                                       begin=start, basis=result["findings"][family])))
 

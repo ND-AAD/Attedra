@@ -19,7 +19,7 @@ from .account import Account
 from .instants import Instant
 from .interpretations import LITERAL, LITERAL_REQUEST, Interpretation, get_interpretation
 from .model import Rec, is_distribution_record
-from .values import compact, is_item_ref
+from .values import compact, is_item_ref, item_ref
 
 
 def tri_and(*vals: bool | None) -> bool | None:
@@ -73,9 +73,13 @@ class Frame:
     literal: bool = False
 
     def echo(self) -> dict:
+        # A participant named "record" must survive a frame round trip.
+        perspective = self.perspective
+        if perspective == "record":
+            perspective = item_ref(perspective)
         out = {"scope": self.scope,
                "cutoff": self.cutoff.text if self.cutoff else None,
-               "perspective": self.perspective or "record",
+               "perspective": perspective if perspective is not None else "record",
                "interpretation": LITERAL_REQUEST if self.literal else self.interp.name,
                "interpretation_version": self.interp.version}
         if not self.named:
@@ -93,9 +97,11 @@ def resolve_frame(acc: Account, spec: dict | None, now: Instant | None = None) -
     spec = spec or {}
     scope = spec.get("scope")
     persp = spec.get("perspective", "record")
+    # Only bare strings can denote the record perspective or an instant.
     if is_item_ref(persp):
-        persp = persp["id"]
-    perspective = None if persp in (None, "record") else persp
+        perspective = persp["id"]
+    else:
+        perspective = None if persp == "record" else persp
     interp_name = spec.get("interpretation")
     literal = interp_name == LITERAL_REQUEST
     interp = LITERAL if literal else get_interpretation(interp_name)
@@ -107,13 +113,13 @@ def resolve_frame(acc: Account, spec: dict | None, now: Instant | None = None) -
     if cut in (None, "now"):
         frame.cutoff = now or T.now_instant()
         return frame
-    if isinstance(cut, dict) and is_item_ref(cut):
-        cut = cut["id"]
     inst = T.parse_instant(cut) if isinstance(cut, str) else None
     if inst is not None:
         frame.cutoff = inst
         frame.cutoff_input = None
         return frame
+    if is_item_ref(cut):
+        cut = cut["id"]
     if isinstance(cut, str) and acc.role(cut) == "milestone":
         pub, issue = acc.publication_instant(cut)
         if pub is None or issue is not None:

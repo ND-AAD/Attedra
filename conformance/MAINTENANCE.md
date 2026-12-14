@@ -31,13 +31,19 @@ assert not any(s.audit().values())
 
 `last_maintenance` counts admissions loaded before this batch and ticks across both engines and all projects. A tick can involve many designs and comparisons. Counters describe work completed by the session. A caller can still roll back an outer transaction. `NativeSession(conn, incremental=False)` uses a complete admission and period sweep while maintaining the same derivative data for the next writer.
 
+## Current work in a new session
+
+Each writer also builds one latest set of public direct work frames per project. This costs an extra frame evaluation and space proportional to that work. The sweep counter excludes this step. A cold `work(at, mode, project, option=None)` at or after that boundary reads the project cache with the current admission head and dependency invalidation guard in one statement. A tie about a review at the boundary applies only there. The cache is disposable and grants no authorization.
+
+Inside a batch, with `incremental=False`, at an earlier cutoff or without a valid matching frame the reader replays the account. The [cold-read tests](test_current_work.py) prohibit loading admissions on the fast path, compare with full reconstruction and check fallback. Project scope can include shared base facts. This optimization does not bound the size of a project or accelerate every lookup.
+
 ## Verification, failure and rollback
 
 A sparse load checks included receipts and anchors at the current head. Only full replay verifies every intervening hash. A missing index entry or detected invalid cache disables reuse. A missing project cache requires that project's sweep. The audit independently reloads every admission, regenerates reverse keys, checks available cache heads and compares the latest histories with full reconstruction using SQL traversal for chains. The engines share interpretation and resolution logic. The digest is an integrity check, with no authentication or defense against a privileged writer. Restrict direct SQL changes to a controlled recovery procedure.
 
-Attedra 0.3.2 uses checkpoint version 5. A version 4 checkpoint may contain a different issue order or two owners for the same chain conflict. The writer discards even correctly checksummed older checkpoints and performs a full evaluation. The [upgrade regression](test_indexing.py) exercises this path.
+Attedra 0.3.3 uses checkpoint version 6. Version 5 can retain a review of replaced evidence or duplicate ownership of a conflict. The writer discards even correctly checksummed older checkpoints and performs a full evaluation. The [upgrade regression](test_indexing.py) exercises this path.
 
-Keep the original database, application ledger, matching reader and verified archive. On a separate copy of a 0.3.0 or 0.3.1 database, run `NativeSession(conn).rebuild_indexes()` and verify that `audit()` returns no differences or unverified entries. Compare exact duty selectors and the ownership and dates of open periods at the same cutoffs. A conflicting recorded history can still prevent verification. Reconcile it against the original evidence before switching readers. Run the host ledger installation separately as described in the [agent guide](AGENT.md).
+Keep the original database, application ledger, matching reader and verified archive. On a separate copy of a 0.3.0, 0.3.1 or 0.3.2 database, run `NativeSession(conn).rebuild_indexes()` and verify that `audit()` returns no differences or unverified entries. Compare exact duty selectors and the ownership and dates of open periods at the same cutoffs. A conflicting recorded history can still prevent verification. Reconcile it against the original evidence before switching readers. Run the host ledger installation separately as described in the [agent guide](AGENT.md).
 
 Fresh native schemas include [maintenance.sql](../reference/maintenance.sql). For an independent 0.3.0.dev1 copy that lacks the acceleration columns, install the following in a transaction before using this reader.
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.3 · 14 December 2026
+
+- Keep typed participant and milestone identities distinct from reserved strings. Apply listing scope, expose uncertain timing and include dependents and corrections in exact reads.
+- When a reviewed disagreement changes, preserve its review and show the replacement as unreviewed. Keep possible ending dates, single ownership under shared support and predecessor links after cancellation.
+- Carry issuer assignments and explicit issue order on supported [native records](conformance/NATIVE.md#exchange-coverage). Check steward cardinality, review cutoffs and cited editions. Compare the reviewed frame with the original admission independently of later drift.
+- Reject an unsafe mixed-format projection. Preserve earlier receipt bytes on replay. An account with an inconsistent recorded review history can fail verification. Rehearse on a copy.
+- Use [version 6 checkpoints](conformance/MAINTENANCE.md#verification-failure-and-rollback) for current work and history. Keep full replay available for historical queries and verification.
+- The specification remains at 0.2.0. See the [verification report](CONFORMANCE.md) for evidence and limits.
+
 ## 0.3.2 · 14 December 2026
 
 - Apply same-tick issue order across subjects and options. Keep a withdrawal tied to its original statement. Reject contradictory issue order before recording a change.

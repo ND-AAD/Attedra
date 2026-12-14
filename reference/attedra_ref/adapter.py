@@ -214,7 +214,7 @@ def _project_control(values: dict, action: str) -> dict:
     return result
 
 
-def _project(record: dict, blocked: set[Quad], pending: set[Quad]) -> dict:
+def _project(record: dict, blocked: set[Quad], pending: set[Quad], index) -> dict:
     out = _checked(record)
     native = out["origin_format"] == NATIVE
     action = control_action(out)
@@ -234,7 +234,9 @@ def _project(record: dict, blocked: set[Quad], pending: set[Quad]) -> dict:
     for ref in _distinct_refs(out):
         if is_assertion_ref(ref):
             target = quad(ref)
-            if native:
+            if native or (index is not None and target in index):
+                # A supplied mixed index can reach a native removal even
+                # through a legacy support. Walk every available link.
                 pending.add(target)
             del ref["option"]
     return out
@@ -249,7 +251,7 @@ def to_legacy(record: dict, *, index: Mapping[Quad, dict] | None = None) -> dict
     The unsupported flag identifies records containing extension content.
     """
     pending, blocked, checked = set(), set(), set()
-    out = _project(record, blocked, pending)
+    out = _project(record, blocked, pending, index)
     while pending:
         target = pending.pop()
         if target in checked:
@@ -259,7 +261,7 @@ def to_legacy(record: dict, *, index: Mapping[Quad, dict] | None = None) -> dict
         if target.option is not None or linked is None or quad(linked) != target:
             blocked.add(target)
         else:
-            _project(linked, blocked, pending)
+            _project(linked, blocked, pending, index)
     if blocked:
         return {"limitation": "legacy_unrepresentable",
                 "records": [{"@ref": "assertion", **k._asdict()} for k in sorted(blocked, key=repr)]}

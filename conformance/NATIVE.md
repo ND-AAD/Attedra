@@ -47,6 +47,22 @@ Run from the repository root with `PYTHONPATH=reference:.`. For a persistent eva
 5. The three tables remain Items, Connections and Assertions. Admission number, receipt and source format are storage metadata. The history source and internally generated expectation contexts use the reserved `@attedra/` prefix. Period revisions are versioned account snapshots with work addresses inside the payload. The snapshots are specific to this reference implementation. They are not a portable implementation of every normative begin, end, review and revise act. The prototype auto-detects carried work. Issuance is always a separate act.
 6. Use `plan_removal(quad)` before `confirm_removal(plan)`. An eligible plan belongs to its issuing session and physical row. Confirm once or call `cancel_removal(plan)`. A stale attempt consumes the plan. Recreating an identical state requires another plan. The narrow physical removal path permits an unreferenced final state only if recomputation, including historical suppression, is unchanged. Prefix dependencies, controls and stale plans are protected. Use withdrawal or correction for ordinary changes. Keep the application approval ledger and any external dependencies under the same retention policy.
 
+## Exchange coverage
+
+| Operation | Individual native record via `insert` | Other path in the reference |
+|---|---|---|
+| Base or option state, whole removal, base expectation | State values, null removal or `expectation=True` on base | `state` and generated duties. Preserve the receipt for explicit order on a null removal |
+| Set, line, combination, sub-option, consideration, registration, retirement | Declaration actions, `consider`, `register_selection`, `retire_option` | Typed declarations, `consider`, `register`, `retire`. A wire set has at most one Item steward |
+| Connections and direction | `connect`, `disconnect`, `reconnect`, `direct_option` | `connection`, `direct`. Retain all referenced rows and the resolved frame |
+| Withdrawal, cancellation, release, request, correction, issue, distribution, support and review | No general admission of these actions through `insert` | Typed operations and full native archive replay |
+| Derived histories, assumptions and comparison policy | An individual state or directive cannot reproduce these | Use the complete archive with the matching reader and literal comparison profile. Exchange host policies, time mapping and projected comparison inputs separately |
+
+Use `export_archive` and `restore_archive` for the complete native account. A different reader needs the original assertions, exact selectors and policy inputs to reproduce a derived comparison. A mixed-format index that would project a native whole removal into a legacy support is rejected. This profile does not define a portable import of every period or external comparison assumption.
+
+New typed directives preserve `@bindings` even when the assigned issuer already agrees. Non-null projections retain explicit `@after` where available. The receiver accepts it on state, connection and direction records. The new receipt field `profile` selects the 0.3.3 projection and validation rules on replay. Older receipts lack the field and retain their original projection. This field is independent of the record’s origin format.
+
+For a directive, inspect `reviewed_basis(ref)` for the submitted evidence and `reviewed_differences(ref)` for `missing_origins` and `changed_base` at admission. A timestamp with an offset requires the host to pass its resolved integer `cutoff_tick`. Backfills admitted later belong to `drift`. A cited artifact in a new wire basis must identify its edition. The host verifies that identity. See the [exchange tests](test_wire_fidelity.py).
+
 ## Native integrity checks
 
 ### Shared expectations

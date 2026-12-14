@@ -657,11 +657,7 @@ class Writer:
             it = self.store.get_item(iid)
             if it is None:
                 return {"status": "refused", "reason": "not_found", "dependents": []}
-            deps = {compact(a.triple) for a in self.store.assertions_using_item(iid)}
-            refs_a, refs_i = self.store.referencing_item(iid)
-            deps |= {compact(a.triple) for a in refs_a}
-            deps |= {i.id for i in refs_i if i.id != iid}
-            deps |= {f"{a}->{b}" for (a, b) in self.store.connections_touching({iid})}
+            deps = self.store.item_dependents(iid)
             digest = _digest(("I", iid, it.kind, it.label, to_json_text(it.definition)), RecordSet())
             # 10.4.4, 10.3: while any record in the store carries the declared extension, it may
             # reference this Item in a form discovery (2.4.5) does not find, so dependency

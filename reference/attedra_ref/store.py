@@ -441,6 +441,16 @@ class Store:
         """Exact inbound references from both record types (§2.4.5), including selectors."""
         params = ([f"item:{triple[0]}", f"context:{triple[1]}", f"source:{triple[2]}"],
                   self._REFS_ASSERTION, json.dumps({"i": triple[0], "c": triple[1], "s": triple[2]}))
+        return self._referencing_records(params, exclude=triple)
+
+    def connection_dependents(self, a: str, b: str) -> set[str]:
+        """References must identify both endpoints in the same direction."""
+        params = ([f"item:{a}", f"item:{b}"],
+                  'strict $.** ? (@."@ref" == "connection" && @."from" == $a && @."to" == $b)',
+                  json.dumps({"a": a, "b": b}))
+        return self._referencing_records(params)
+
+    def _referencing_records(self, params: tuple, exclude: Triple | None = None) -> set[str]:
         assertions = self._q(
             'SELECT item_id, context_id, source_id FROM assertions '
             'WHERE identifier_entries("values") @> %s::text[] '
@@ -448,7 +458,16 @@ class Store:
         definitions = self._q(
             "SELECT id FROM items WHERE identifier_entries(definition) @> %s::text[] "
             "AND jsonb_path_exists(definition, %s::jsonpath, %s::jsonb)", params)
-        return {compact(t) for t in assertions if t != triple} | {row[0] for row in definitions}
+        return {compact(t) for t in assertions if t != exclude} | {row[0] for row in definitions}
+
+    def item_dependents(self, item_id: str) -> set[str]:
+        """Shared exact-read and removal dependencies (§§8.5.2(d), 9.2.1)."""
+        refs_a, refs_i = self.referencing_item(item_id)
+        deps = {compact(a.triple) for a in self.assertions_using_item(item_id)}
+        deps.update(compact(a.triple) for a in refs_a)
+        deps.update(i.id for i in refs_i if i.id != item_id)
+        deps.update(f"{a}->{b}" for a, b in self.connections_touching({item_id}))
+        return deps
 
     def referencing_item(self, item_id: str) -> tuple[list[RawAssertion], list[Item]]:
         """Every Assertion and Item definition that references the Item in any form (2.4.5)."""

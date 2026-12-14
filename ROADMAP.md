@@ -6,11 +6,15 @@
 
 The milestones below describe a proposed order for the repository. The [specification](Attedra_Specification.md) and [design options](Design_Options.md) are versioned independently. A milestone for an application, experiment or implementation does not automatically change the standard.
 
-## 0.3.2 · Current reference implementation
+## 0.3.3 · Current reference implementation
 
-A reader can start with a structured history, compare issued and proposed designs, trace a disagreement through linked sources and check which requirements have been captured. This patch aligns issue ordering across reads, keeps shared obligations identifiable and makes the scope of a question visible. The [North Quay example](examples/north-quay.html) and [verification report](CONFORMANCE.md) describe the tested behavior.
+A reader can start with a structured history, compare issued and proposed designs, trace a disagreement through linked sources and check which requirements have been captured. This patch corrects participant scope, review boundaries, period ownership and the exchange of issuer assignments and issue order. The [North Quay example](examples/north-quay.html) and [verification report](CONFORMANCE.md) describe the tested behavior.
 
 Remaining work includes wider coverage of participant histories, interpreted comparisons, late changes and the cost of replay on highly connected projects. The specification's [deferred questions in §11](Attedra_Specification.md) remain open. A passing reference suite alone cannot establish interoperability.
+
+## Specification 0.3.0 · Proposed review
+
+Resolve how to share part of an expectation, opt into executable rules, compare independent grounds from one source, count late connection evidence, transfer the last selected conflict and handle a correction after acceptance. Specify the chain proof and its review history. Test the same examples with a second reader built from the rules alone before claiming interoperability.
 
 ## 0.4.0 · Historical ingestion and iterative reconstruction
 

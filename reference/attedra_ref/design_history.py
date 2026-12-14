@@ -5,6 +5,7 @@ local to the sweep. Previously returned histories and exact reviews never
 mutate when a correction reconstructs the current account.
 """
 from collections import defaultdict
+from itertools import product
 
 from .design import Field, Selector
 from .errors import WriteError
@@ -15,6 +16,45 @@ LIVE = {"open", "accepted", "ambiguous"}
 
 def _origins(finding):
     return {selector for candidates in finding[1] for p in candidates for selector in p.origins}
+
+
+def listed(period, tick):
+    """Only the current story of an open family counts in a work list (§9.5.3)."""
+    return (period["begin"]["at"] <= tick
+            and (not period["end"] or tick < period["end"]["at"])
+            and ("superseded" not in period or tick < period["superseded"]["at"]))
+
+
+def _values(finding):
+    # A reissue of the same typed positions leaves the review on its story.
+    # Its original exact citations remain frozen on the review event.
+    return tuple(tuple(p.meaning() for p in side) for side in finding[1])
+
+
+def _reviews(d, project, tick):
+    groups = defaultdict(list)
+    for review in d._through(tick, "review"):
+        saved = review.data
+        if saved["address"] == BASE or saved["project"] == project:
+            groups[saved["address"], "conflict", saved["family"]].append(review)
+    return groups
+
+
+def _covers(review, period):
+    # A backfill can move the beginning. A review effective during this
+    # period still belongs to it unless it prompted the successor itself.
+    begin = period["begin"]
+    return (review.at >= begin["at"] and review.ref not in begin.get("prior_reviews", ())
+            and (review.data["begin"] == begin["at"] or not period["related"]))
+
+
+def _ending_origins(finding, tick):
+    """Exact competing carriers that can align or remove a side at this tick."""
+    return tuple(sorted({
+        o for left, right in product(*finding[1])
+        if (left.state != "stated" or right.state != "stated" or left.meaning() == right.meaning())
+        for p in (left, right) if p.at == tick for o in p.origins
+    }, key=repr))
 
 
 def _frames(d, project, tick):
@@ -193,20 +233,63 @@ def _end_cause(key, status, handed, events):
 class _Sweep:
     """A checkpoint is sufficient to recover both open and prior local episodes.
 
-    Rows are in opening order. For each key at most one episode is active, and
-    the last closed episode is the one linked on reopening. Indexing rows lets
-    a later tick replace an active row without changing a saved checkpoint.
+    Rows are in opening order. One episode per key is listed. A reviewed
+    predecessor can remain open behind it (§9.5.3) until the disagreement
+    actually ends. Never mutate the rows of a saved checkpoint.
     """
     def __init__(self, seed):
         self.periods = list(seed or ())
         self.active = {}
         self.prior = {}
+        self.superseded = defaultdict(list)
         for index, p in enumerate(self.periods):
             key = p["address"], p["kind"], p["unit"]
-            if p["end"] is None:
+            if p["end"] is None and "superseded" in p:
+                self.superseded[key].append(index)
+            elif p["end"] is None:
                 self.active[key] = index
             else:
                 self.prior[key] = p["address"], p["begin"]["at"]
+
+    def _successors(self, d, project, tick, frames, current, events):
+        """Split on a material change after review, never on the review alone."""
+        boundaries = {}
+        for key, reviews in _reviews(d, project, tick).items():
+            if key not in current:
+                continue
+            address, _, family = key
+            index = self.active.get(key)
+            # A revision can share the very first tick with the review.
+            # Record it on the opening edge without an empty earlier period.
+            period = self.periods[index] if index is not None else dict(begin=dict(at=tick), related=())
+            finding = frames[address]["findings"][family]
+            if finding[0] == "ambiguous":
+                continue  # A possible alignment cannot prove a new disagreement.
+            values = _values(finding)
+            changed = [r for r in reviews if _covers(r, period) and _values(r.data["basis"]) != values]
+            if not changed:
+                continue
+            prior = tuple(sorted((r.ref for r in changed), key=repr))
+            origins = {o.ref for r in changed
+                       for side, old, new in zip(finding[1], _values(r.data["basis"]), values) if old != new
+                       for p in side for o in p.origins if o.ref in d._account and d._account[o.ref].at == tick}
+            records = (tuple(sorted(origins, key=repr))
+                       or tuple(q for q in prior if d._account[q].at == tick)
+                       or _records(d, events, *key, _origins(finding)))
+            boundary = dict(at=tick, records=records, prior_reviews=prior)
+            # Backfilled evidence can already differ at the review boundary.
+            # A tied revision is uncertain only at that instant (§7.3.6).
+            tied = {r.ref for r in changed if r.at == tick and any(
+                not d._precedes(r.ref, ref) and not d._precedes(ref, r.ref) for ref in origins)}
+            if tied:
+                boundary["tied"] = tuple(sorted(tied, key=repr))
+            if index is not None:
+                self.periods[index] = dict(period, superseded=boundary)
+                self.superseded[key].append(index)
+                self.prior[key] = address, period["begin"]["at"]
+                del self.active[key]
+            boundaries[key] = dict(boundary, cause="statement" if origins else "review_boundary")
+        return boundaries
 
     def step(self, d, project, tick, events):
         """Advance one whole effective tick. A limitation leaves periods intact."""
@@ -218,9 +301,36 @@ class _Sweep:
             return {"limitation": error.code}
 
         current = _units(d, project, tick, frames, status)
+        boundaries = self._successors(d, project, tick, frames, current, events)
         departed = self.active.keys() - current.keys()
         incoming = current.keys() - self.active.keys()
         transfers = defaultdict(list)
+        departures = {}
+        # The receiving option must have actually inherited this directed
+        # story before the cancellation. An unrelated rival cannot inherit it.
+        cancelled = {e.data: e.ref for e in events if e.op == "cancel"}
+        if cancelled:
+            for key in incoming:
+                address, kind, unit = key
+                lower = ("directed", project), kind, unit
+                if kind != "conflict" or address[0] != "option" or lower not in departed:
+                    continue
+                line = address[1]
+                if d._lines[line].at >= tick or d.standing(line, tick - 1) not in LIVE:
+                    continue
+                try:
+                    old = d._derive_work(tick - 1, "option", project, line)
+                except WriteError as error:
+                    if error.code != "unordered_control":
+                        raise
+                    continue
+                if lower[0] not in old["addresses"].get(unit, ()):
+                    continue
+                prior = self.periods[self.active[lower]]
+                records = {cancelled[o.ref] for o in prior["evidence"] if o.ref in cancelled}
+                if records:
+                    transfers[key].append((lower[0], prior["begin"]["at"]))
+                    departures[key] = tuple(sorted(records, key=repr))
         previous = {}
         for key in sorted(departed, key=repr):
             address, kind, unit = key
@@ -257,7 +367,21 @@ class _Sweep:
             end = dict(at=tick, cause=cause, records=refs)
             if p.get("uncertain"):
                 end["candidates"] = p["uncertain"] + (tick,)
+                if kind == "conflict" and len(p["uncertain"]) > 1:
+                    causes = {}
+                    for t in p["uncertain"]:
+                        rows = d.read(t, address[0], project=project,
+                                      option=address[1] if address[0] == "option" else None)
+                        causes[t] = _ending_origins(d.compare(rows)[unit], t)
+                    causes[tick] = tuple(
+                        Selector(ref, unit[1]) if d._account[ref].op == "state"
+                        and unit[1] in (d._account[ref].data or {}) else Selector(ref)
+                        for ref in refs
+                    )
+                    end["candidate_origins"] = causes
             self.periods[index] = dict(p, end=end)
+            for older in self.superseded.pop(key, ()):
+                self.periods[older] = dict(self.periods[older], end=end)
             self.prior[key] = address, p["begin"]["at"]
         for key in sorted(current, key=repr):
             address, kind, unit = key
@@ -271,8 +395,11 @@ class _Sweep:
                 cause = ("declaration" if "declare" in ops else "directive" if "direct" in ops
                          else "consideration" if "consider" in ops
                          else "fulfillment" if kind == "request_fulfilled" else "statement")
+                begin = dict(at=tick, records=refs, cause=cause)
+                if key in departures:
+                    begin.update(records=departures[key], cause="withdrawal")
                 p = dict(address=address, kind=kind, unit=unit,
-                         begin=dict(at=tick, records=refs, cause=cause), end=None,
+                         begin=boundaries.get(key, begin), end=None,
                          evidence=(), related=tuple(related))
                 self.active[key] = len(self.periods)
                 self.periods.append(p)
@@ -283,7 +410,11 @@ class _Sweep:
                 continue
             updated = dict(p, evidence=evidence)
             if state == "ambiguous":
-                updated.setdefault("uncertain", (tick,))
+                if kind == "conflict" and p.get("uncertain"):
+                    if _ending_origins(frames[address]["findings"][unit], tick):
+                        updated["uncertain"] = p["uncertain"] + (tick,)
+                else:
+                    updated.setdefault("uncertain", (tick,))
             else:
                 # A later definite conflict supersedes the intermediate uncertainty.
                 updated.pop("uncertain", None)
@@ -292,21 +423,26 @@ class _Sweep:
 
     def attach_reviews(self, d, project, tick, frames):
         """Review links are part of work snapshots, never of period identity."""
+        groups = _reviews(d, project, tick)
         for result in frames.values():
             result["reviews"] = {}
             for family, owners in result["addresses"].items():
                 matching = set()
-                for review in d._through(tick, "review"):
-                    saved = review.data
-                    if saved["address"] not in owners or saved["family"] != family:
+                tied = set()
+                for owner in owners:
+                    key = owner, "conflict", family
+                    if key not in self.active or key not in groups:
                         continue
-                    if saved["address"] != BASE and saved["project"] != project:
-                        continue
-                    index = self.active.get((saved["address"], "conflict", family))
-                    if index is not None and self.periods[index]["begin"]["at"] == saved["begin"]:
-                        matching.add(review.ref)
+                    period = self.periods[self.active[key]]
+                    if period["begin"]["at"] == tick:
+                        tied.update(period["begin"].get("tied", ()))
+                    values = _values(result["findings"][family])
+                    matching.update(r.ref for r in groups[key] if _covers(r, period)
+                                    and _values(r.data["basis"]) == values)
                 if matching:
                     result["reviews"][family] = tuple(sorted(matching, key=repr))
+                if tied:
+                    result.setdefault("review_ties", {})[family] = tuple(sorted(tied, key=repr))
 
 
 def _sweep(d, project, *, start=None, seed=None, snapshots=None, save=None, stop=None):
@@ -384,7 +520,7 @@ def audit(d, project, address):
             continue
         open_periods = defaultdict(list)
         for p in recorded:
-            if p["begin"]["at"] <= tick and (not p["end"] or tick < p["end"]["at"]):
+            if listed(p, tick):
                 open_periods[p["address"], p["kind"]].append(p["unit"])
         for key, data in frames.items():
             if not include(key):

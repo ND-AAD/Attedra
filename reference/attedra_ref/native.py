@@ -29,13 +29,16 @@ correct issue distribute support review register
 READS = frozenset(
     """
 exact selection standing adoption difference drift outstanding requirement_conflicts
-read inventory compare work compare_designs answer simulate history transition_check
+read inventory compare compare_designs answer simulate history transition_check
 participant governing combinations_due work_address delta masked outcomes
 """.split()
 )
 UNSET = object()
 ZERO = "0" * 64
 PREFIX = "@attedra/"
+# Part of the chained receipt only. Absence identifies the original reader's
+# projection and validation rules, never a mode selectable by a wire caller.
+RECORD_PROFILE = "0.3.3"
 COLUMNS = (
     'item_id,context_id,source_id,option_id,origin_format,"values",admission,receipt'
 )
@@ -172,6 +175,46 @@ def _record(e, design, *, rows=None, legacy_targets=False):
     return {"@action": op, "@x-typed": pack(data)}
 
 
+def _complete_record(event, design, body):
+    """Serialize typed evidence which earlier readers kept only in the receipt."""
+    if event.after is not None and body is not None:
+        # Whole-Item removal has no slot for @after (§13.11). Its full
+        # command receipt still preserves any explicit ordering evidence.
+        body = {**body, "@after": as_ref(Selector(event.after))}
+    if event.op != "direct" or not event.data.by:
+        return body
+    # Use the same selection as Design._difference, before applying any
+    # decisions. A field already matching its issuer produces no Need.
+    positions = design._compose(event.at, event.data.named)
+    basis = set(event.data.basis)
+    for need in event.data.needs:
+        basis.update(need.proposed.origins)
+    bindings = []
+    for key, issuer in sorted(event.data.by.items(), key=lambda pair: repr(pair[0])):
+        (position,) = positions[key]
+        origins = sorted(
+            (s for s in position.origins if s.ref.option is not None), key=repr
+        )
+        basis.update(origins)
+        # One binding names one field. Keep all coequal origins in the basis.
+        source = next(
+            (
+                s
+                for s in origins
+                if (s.ref.item, s.ref.source, s.prop)
+                == (key.item, key.source, key.prop)
+            ),
+            None,
+        )
+        require(source is not None, "invalid_binding")
+        bindings.append({"from": as_ref(source), "by": item(issuer)})
+    return {
+        **body,
+        "@bindings": bindings,
+        "@basis": [as_ref(s) for s in sorted(basis, key=repr)],
+    }
+
+
 @dataclass
 class Account:
     design: Design = field(default_factory=lambda: Design(maintain=False))
@@ -281,6 +324,7 @@ class Account:
 
     def apply(self, op, args, kwargs, raw=UNSET, stored=None):
         require(op in MUTATIONS or op in ("declare_set", "expectation"))
+        current = stored is None or "profile" in stored[2]
         if op == "direct" and raw is UNSET:
             require(kwargs.get("expectations") is None, "use_wire_expectations")
         ref, at = args[:2]
@@ -336,12 +380,17 @@ class Account:
                 and isinstance(stored[1].get("@frame"), dict)
                 and "scope" not in stored[1]["@frame"]
             )
-            body = (
-                _record(
-                    event,
-                    None if old_projection else self.design,
-                    rows=None if old_projection else self.rows,
+
+            def project(**options):
+                values = _record(
+                    event, None if old_projection else self.design, **options
                 )
+                return (
+                    _complete_record(event, self.design, values) if current else values
+                )
+
+            body = (
+                project(rows=None if old_projection else self.rows)
                 if raw is UNSET
                 else raw
             )
@@ -358,9 +407,9 @@ class Account:
                 if stored is not None and not old_projection and body != stored[1]:
                     # 0.3.2.dev1 kept the correct identity but always listed
                     # the whole row, even for support of a single property.
-                    body = _record(event, self.design)
+                    body = project()
                     if body != stored[1]:
-                        body = _record(event, self.design, legacy_targets=True)
+                        body = project(legacy_targets=True)
                 for n, entry in zip(event.data.needs, body["@requires"], strict=True):
                     if n.proposed.state in ("stated", "removed") and not n.field.edge:
                         q = adapter.quad(entry["expectation"])
@@ -399,6 +448,8 @@ class Account:
         receipt = dict(
             op=op, at=at, call=command, prior=self.head, wire=raw is not UNSET
         )
+        if current:
+            receipt["profile"] = RECORD_PROFILE
         if op == "direct":
             receipt["frozen"] = pack(event.data)
             receipt["comparison"] = "literal-typed-v1"
@@ -430,6 +481,74 @@ class Account:
             if self.carries
             else (),
         }
+
+    def replay(self, ref, record, *, verify=True):
+        """Reproduce one admission using the profile bound into its receipt."""
+        _, body, receipt, _ = record
+        args, kwargs = unpack(receipt["call"])
+        require(ref == args[0])
+        stored = record if verify else None
+        if receipt["wire"]:
+            from .native_wire import insert
+
+            insert(
+                self,
+                dict(ref._asdict(), values=body),
+                receipt["at"],
+                receipt["op"] == "expectation",
+                _stored=stored,
+            )
+        else:
+            self.apply(receipt["op"], args, kwargs, stored=stored)
+
+    def reviewed_differences(self, ref, *, cutoff_tick=None):
+        """Compare the reviewed option and base with the original admission (§13.3)."""
+        event = self.design.exact(ref)
+        require(event.op == "direct", "invalid_target")
+        _, body, _, stop = self.rows[ref]
+        frame = body["@frame"]
+        cutoff = frame["cutoff"]
+        if type(cutoff) is int:
+            require(
+                cutoff_tick is None
+                or type(cutoff_tick) is int
+                and cutoff_tick == cutoff,
+                "invalid_frame",
+            )
+            cutoff_tick = cutoff
+        else:
+            from .instants import parse_instant
+
+            require(parse_instant(cutoff) is not None, "invalid_frame")
+            require(type(cutoff_tick) is int, "cutoff_tick_required")
+
+        # Reconstruct the evidence available when the directive was inserted.
+        # A later backfill belongs to drift, even if it predates both cutoffs.
+        prefix = Account()
+        for q, record in self.rows.items():
+            if record[3] is not None and record[3] < stop:
+                prefix.replay(q, record)
+        d = prefix.design
+        line = frame["design"]["option"]
+        if isinstance(line, dict):
+            line = line["id"]
+        reviewed = d.read(cutoff_tick, "option", project=ref.item, option=line)
+        origins = {s for group in reviewed.values() for p in group for s in p.origins}
+        required = {s for n in event.data.needs for s in n.proposed.origins}
+        earlier, admitted = d.read(cutoff_tick), d.read(event.at)
+        changed = {}
+        for need in event.data.needs:
+            key = need.field
+            before, after = earlier.get(key, ()), admitted.get(key, ())
+            if digest(before) != digest(after):
+                changed[key] = (before, after)
+        return dict(
+            frame=deepcopy(frame),
+            cutoff_tick=cutoff_tick,
+            admitted_at=event.at,
+            missing_origins=tuple(sorted(required - origins, key=repr)),
+            changed_base=changed,
+        )
 
 
 def _rows(conn, targets=None):
@@ -486,23 +605,7 @@ def _load(conn, *, omit=None, targets=None):
         if ref == omit:
             continue
         if receipt:
-            args, kwargs = unpack(receipt["call"])
-            require(ref == args[0])
-            if receipt["wire"]:
-                from .native_wire import insert
-
-                insert(
-                    a,
-                    dict(ref._asdict(), values=body),
-                    receipt["at"],
-                    receipt["op"] == "expectation",
-                )
-                if omit is None:
-                    require(digest(a.rows.get(ref)) == digest(record))
-            else:
-                a.apply(
-                    receipt["op"], args, kwargs, stored=record if omit is None else None
-                )
+            a.replay(ref, record, verify=omit is None)
         elif ref.context.startswith(PREFIX + "expect/"):
             expected[ref] = record
         elif fmt == "0.1.0":
@@ -699,6 +802,20 @@ class NativeSession:
         with self.conn.transaction():
             return _load(self.conn)
 
+    def work(self, at, mode, project, option=None):
+        """Use the committed current frame when possible, replay all other cuts."""
+        if self._active is None and self.incremental and type(at) is int and (
+            option is None or isinstance(option, str) and option
+        ):
+            Design.work_address(project, mode, option)
+            with self.conn.transaction():
+                result = maintenance.current_work(
+                    self.conn, at, project, Design._address(project, mode, option)
+                )
+            if result is not None:
+                return result
+        return self._account().public_design().work(at, mode, project, option)
+
     def snapshot(self):
         return deepcopy(self._account().public_design())
 
@@ -743,7 +860,6 @@ class NativeSession:
                         "participant",
                         "governing",
                         "masked",
-                        "work",
                     )
                     else account.design
                 )
@@ -783,6 +899,10 @@ class NativeSession:
         payload = self.record(ref)["values"]
         require((payload or {}).get("@action") == "direct_option", "invalid_target")
         return payload["@basis"]
+
+    def reviewed_differences(self, ref, *, cutoff_tick=None):
+        """Read the admission-time differences. Map timestamp cutoffs to host ticks."""
+        return self._account().reviewed_differences(ref, cutoff_tick=cutoff_tick)
 
     def chain_report(self, project, at, mode="base", **kwargs):
         return chain_history.report(self._account().design, project, at, mode, **kwargs)
@@ -869,6 +989,14 @@ class NativeSession:
                 cached = maintenance.account_at_head(caches[p])
                 if digest(actual) != digest(pack(cached)):
                     errors.append((p, "checkpoint_state"))
+                work = caches[p].get("work")
+                if work is not None:
+                    view = a.public_design()
+                    view._materialize(p)
+                    frames = view._snapshots[p]
+                    tick = max(frames, default=None)
+                    if tick is None or work != [tick, pack(frames[tick])]:
+                        errors.append((p, "checkpoint_work"))
             if digest(actual) != digest(pack(a.histories(p, method="sql"))):
                 errors.append((p, "periods"))
         return {"differences": errors, "unverified": []}

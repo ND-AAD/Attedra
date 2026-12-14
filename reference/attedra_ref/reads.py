@@ -64,7 +64,7 @@ from .transitions import (Unit, check_units, computed_periods_out, continued_in,
                           story_state_recorded, transition_out, units_about)
 from .values import compact, is_assertion_ref, is_item_ref, literal_equal, parse_record, ref_triple, to_result
 from .view import (Frame, Limitation, View, connection_state, history,
-                   materialized_properties, resolve_frame)
+                   materialized_properties, resolve_frame, scope_members, tri_and)
 
 class _EveryItem:
     """The subjects of a scoped read that names no scope: every Item in the store (README
@@ -272,9 +272,10 @@ class Reader:
             if {k: v for k, v in res.items() if k != "frame"} != {k: v for k, v in whole.items() if k != "frame"}:
                 raise AssertionError(f"selfcheck {name}: units {res!r} != whole closure {whole!r}")
         if "frame" not in res:
-            # README §5: every result carries the resolved frame, including the exact reads,
-            # which do not evaluate at a cutoff
-            res["frame"] = resolve_frame(Account(RecordSet()), (args or {}).get("frame")).echo()
+            # The exact record is independent of time, but a milestone in its
+            # echoed frame still resolves against the corrected publication.
+            records = self.store.load_closure(self._cutoff_seeds) if self._cutoff_seeds else RecordSet()
+            res["frame"] = resolve_frame(Account(records), (args or {}).get("frame")).echo()
         return res
 
     def _frame(self, acc: Account, args: dict, key: str = "frame", inforce: bool = True) -> tuple[View, dict | None]:
@@ -325,7 +326,7 @@ class Reader:
                 out["literal"] = compute_literal()
             return out
         res["frame"] = view.frame.echo()
-        if name in LISTING_READS or name == "distributed_to":
+        if name in LISTING_READS or name in ("distributed_to", "by_party"):
             view.membership.report(res)
         if view.frame.perspective is not None:
             res["excluded"] = sorted(compact(t) for t in view.excluded)
@@ -362,6 +363,16 @@ class Reader:
 
     # -- 9.2 submitted values -----------------------------------------------------------
 
+    @staticmethod
+    def _corrections(acc: Account, key: tuple) -> dict:
+        """All exact reads distinguish an applicable correction from unresolved ties."""
+        result = {"corrections": [compact(t) for t in acc.corrections_applying(key)]}
+        if key in acc.ambiguous_corrections:
+            result["corrections_ambiguous"] = [compact(t) for t in acc.ambiguous_corrections[key]]
+        elif key in acc.applicable:
+            result["applicable_correction"] = compact(acc.applicable[key])
+        return result
+
     def _record_ref(self, text: str) -> dict | None:
         ref = parse_record(text)
         # A legacy store can contain an Item whose ID is itself a compact
@@ -387,7 +398,8 @@ class Reader:
             acc = Account(self.store.load_closure({ref["from"], ref["to"]}, with_connections={ref["from"]}))
             out = {"status": "found", "properties": to_result(props),
                    "derived": materialized_properties(acc, (ref["from"], ref["to"])),
-                   "corrections": [compact(t) for t in acc.corrections_applying(("C", (ref["from"], ref["to"])))]}
+                   "dependents": sorted(self.store.connection_dependents(ref["from"], ref["to"])),
+                   **self._corrections(acc, ("C", (ref["from"], ref["to"])))}
             uns = self._unsupported(acc, {ref["from"], ref["to"]})
             if uns:
                 out["unsupported"] = uns
@@ -405,15 +417,10 @@ class Reader:
         dependents = sorted(self.store.assertion_dependents(triple))
         rec = acc.get(triple)
         out = {"status": "found", "values": to_result(raw.values),
-               "corrections": [compact(t) for t in acc.corrections_applying(("A", triple))],
+               **self._corrections(acc, ("A", triple)),
                "withdrawals": [compact(t) for t in withdrawals],
                "dependents": dependents,
                "kind": rec.kind if rec else acc.absent.get(triple, ("excluded",))[0]}
-        if ("A", triple) in acc.ambiguous_corrections:
-            # 8.3.4: tied corrections without @after evidence; none is applicable
-            out["corrections_ambiguous"] = [compact(t) for t in acc.ambiguous_corrections[("A", triple)]]
-        elif ("A", triple) in acc.applicable:
-            out["applicable_correction"] = compact(acc.applicable[("A", triple)])
         if rec is not None and rec.corrected_by:
             out["corrected_values"] = to_result(rec.values)
         if triple in acc.absent:
@@ -451,9 +458,10 @@ class Reader:
             return {"status": "not_found"}
         acc = Account(self.store.load_closure({it.id}))
         out = {"status": "found", "kind": it.kind, "label": it.label, "definition": to_result(it.definition),
-               "corrections": [compact(t) for t in acc.corrections_applying(("I", it.id))]}
+               "dependents": sorted(self.store.item_dependents(it.id)),
+               **self._corrections(acc, ("I", it.id))}
         cur = acc.item(it.id)
-        if cur is not None and (cur.kind, cur.label, cur.definition) != (it.kind, it.label, it.definition):
+        if cur is not None and ("I", it.id) in acc.applicable:
             out["corrected"] = {"kind": cur.kind, "label": cur.label, "definition": to_result(cur.definition)}
         uns = self._unsupported(acc, {it.id})
         if uns:
@@ -513,6 +521,38 @@ class Reader:
             out[p] = row
         return self._finish(view, {"subject": subject, "properties": out}, "resolved_view", subjects={subject})
 
+    @staticmethod
+    def _party_records(view: View, members: set[str], *, definite: bool) -> set[tuple]:
+        """§2.1.5. Follow targets outward from in-scope records, never through
+        a shared source, party or context. A review can itself supply support."""
+        acc = view.acc
+        keys = [("I", i) for i in members]
+        keys.extend(("C", pair) for pair in acc.rs.connections if members.intersection(pair))
+        # Also find a correction targeting a statement it removed from the account.
+        keys.extend(("A", t) for t in acc.rs.assertions if t[0] in members and
+                    (t not in acc.records or not acc.records[t].is_act))
+        for r in acc.records.values():
+            if r.action == "detect" and r.values["@story"]["subject"]["id"] in members:
+                keys.extend((("I", r.item), ("A", r.triple)))
+            elif r.action == "reinterpret":
+                root = act_targets(r.values)[0]["id"]
+                covered = scope_members(acc, root, view.cutoff)
+                shared = members.intersection(covered.members)
+                if definite:
+                    shared.difference_update(covered.uncertain)
+                if shared:
+                    keys.append(("A", r.triple))
+        seen = set()
+        while keys:
+            key = keys.pop()
+            if key in seen:
+                continue
+            seen.add(key)
+            keys.extend(("A", r.triple) for r, _ in acc.acts_targeting(key))
+            if key[0] == "A":
+                keys.extend(("A", r.triple) for r, _ in acc.establishes_of.get(key[1], ()))
+        return {t for kind, t in seen if kind == "A"}
+
     def r_by_party(self, args: dict) -> dict:
         """9.2.4: what a source or a party said, with occurrence and effective times. For a
         party, its statements are those whose issuance names it as ``@producer``, and its acts
@@ -520,48 +560,51 @@ class Reader:
         party, source = args.get("party"), args.get("source")
         st = self.store
         seeds: set[str] = set()
-        if source:
+        scoped = (args.get("frame") or {}).get("scope") is not None
+        if source and not scoped:
             seeds |= {source} | {a.triple[0] for a in st.assertions_by_source(source)}
-        if party:
+        if party and not scoped:
             seeds.add(party)
             seeds |= {a.triple[0] for a in st.assertions_by_source(party)}
             sds = st.assertions_containing({"@producer": {"@ref": "item", "id": party}})
             for sd in sds:
                 seeds |= {sd.triple[0]} | {a.triple[0] for a in st.assertions_by_source(sd.triple[2])}
             seeds |= {a.triple[0] for a in st.assertions_containing({"@party": {"@ref": "item", "id": party}})}
-        acc, _ = self._load(args.get("frame"), seeds)
+        acc, _ = self._load(args.get("frame"), seeds, scoped=scoped)
         view, lim = self._frame(acc, args)
         if lim:
             return lim
-        statements, acts = [], []
+        statements, acts, ambiguous = [], [], []
+        membership = view.membership
+        eligible = None
+        uncertain = set()
+        if membership.members is not None:
+            eligible = self._party_records(view, membership.members, definite=False)
+            certain = self._party_records(view, membership.members - membership.uncertain, definite=True)
+            uncertain = eligible - certain
         for r in acc.records.values():
-            if r.kind == "expectation":
+            if r.kind == "expectation" or (eligible is not None and r.triple not in eligible):
                 continue
-            if r.is_act:
-                if view.act_in(r) is not True:
-                    continue
-                ok = bool(source and r.source == source)
-                if party:
-                    p = r.values.get("@party")
-                    ok = ok or r.source == party or (is_item_ref(p) and p["id"] == party)
+            ok = bool(source and r.source == source)
+            if party:
+                p = r.values.get("@party")
+                ok = ok or r.source == party or (r.is_act and is_item_ref(p) and p["id"] == party)
+                ctx = r.context
+                if r.is_act:
                     iss = r.values.get("@issuance")
-                    if is_item_ref(iss):
-                        sd = acc.self_description(r.source, iss["id"])
-                        prod = sd.values.get("@producer") if sd else None
-                        ok = ok or (is_item_ref(prod) and prod["id"] == party)
-                if ok:
-                    acts.append(r)
+                    ctx = iss["id"] if is_item_ref(iss) else None
+                sd = acc.self_description(r.source, ctx) if ctx else None
+                prod = sd.values.get("@producer") if sd else None
+                ok = ok or (is_item_ref(prod) and prod["id"] == party)
+            if not ok:
+                continue
+            included = view.act_in(r) if r.is_act else view.statement_in(r)
+            if included is False:
+                continue
+            if included is None or r.triple in uncertain:
+                ambiguous.append(compact(r.triple))
             else:
-                if view.statement_in(r) is not True:
-                    continue
-                ok = bool(source and r.source == source)
-                if party:
-                    ok = ok or r.source == party
-                    sd = acc.self_description(r.source, r.context)
-                    prod = sd.values.get("@producer") if sd else None
-                    ok = ok or (is_item_ref(prod) and prod["id"] == party)
-                if ok:
-                    statements.append(r)
+                (acts if r.is_act else statements).append(r)
         # README §5 presentation order: never sequence evidence (4.5.2)
         statements.sort(key=acc.sort_key)
         acts.sort(key=acc.sort_key)
@@ -576,6 +619,8 @@ class Reader:
 
         res = {"statements": [compact(r.triple) for r in statements], "acts": [compact(r.triple) for r in acts],
                "details": [timed(r) for r in statements + acts]}
+        if ambiguous:
+            res["ambiguous"] = sorted(ambiguous)
         return self._finish(view, res, "by_party", subjects={x for x in (party, source) if x})
 
     # -- 9.3 expectations -----------------------------------------------------------------
@@ -1695,7 +1740,8 @@ class Reader:
         view, lim = self._frame(acc, args)
         if lim:
             return lim
-        members = view.membership.members
+        membership = view.membership
+        members = membership.members
         pview = View(acc, Frame(view.cutoff, participant, view.interp, view.frame.scope))
         recs, uncertain = [], []
         for r in acc.records.values():
@@ -1703,8 +1749,9 @@ class Reader:
                 continue
             if members is not None and r.item not in members:
                 continue
-            if pview.statement_in(r) is True:
-                (uncertain if r.item in view.membership.uncertain else recs).append(r)
+            included = tri_and(pview.statement_in(r), view.statement_in(r))
+            if included is not False:
+                (uncertain if included is None or r.item in membership.uncertain else recs).append(r)
         recs.sort(key=acc.sort_key)
         res = {"participant": participant, "records": [compact(r.triple) for r in recs]}
         if uncertain:

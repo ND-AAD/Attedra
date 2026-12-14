@@ -2,6 +2,12 @@
 
 The [0.2.0 specification](../Design_Options.md) is the contract. Use this page to trace a decision from the evidence reviewed to the obligations it creates and the base issues that eventually meet them. The coverage table maps each of the 54 acceptance cases to executable checks and identifies where storage or chain evaluation is necessary.
 
+## Reading a changed disagreement
+
+A chair reviewed oak versus steel. A new schedule now says pine. The earlier episode keeps the chair’s review and a `superseded` boundary. The pine versus steel episode links back and awaits review. The disagreement has continued throughout. An identical reissue alone does not split it. If order is unresolved at the review tick, inspect `review_ties` at that tick.
+
+The [history tests](test_history_fidelity.py) also exercise all possible first alignment dates, two independent supports with one directed owner and the links back to directed work when cancellation returns an issue to its option.
+
 ## Registered previews
 
 For a nonempty selection, pass the quad returned by `register` as `members` in a preview. Registering an empty selection returns `None`, the base address. The registration must exist in the requested project by the read cutoff. The chain report returns sorted members and the original selector in `frame.design.registration`. Historical request lookup uses those members from the earliest applicable tick. A name registered at tick 3 can identify a preview that already answered a request at tick 2. Reading through that name before tick 3 fails with `unavailable_at_cutoff`. See [the preview tests](test_preview_frames.py).
