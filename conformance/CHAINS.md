@@ -73,6 +73,28 @@ Use `findings` once per distinct pair. `comparisons` also includes passing, comp
 
 `equal` preserves the incoming role. `at_least` and `at_most` place corresponding bounds on plain values and preserve like bounds. Opposite bounds along one path stop propagation. Distinct grounds meeting with opposing bounds can still conflict. Ordered comparisons require a declared comparison scale. `ordinal` version `"1"` accepts exact dimensionless numbers. `duration-minutes` version `"1"` accepts `{"amount":1,"unit":"h"}`, `min` or a number with a matching `duration_unit` in its supplying issue. A missing, conflicting or invalid declaration limits the comparison. Plain pairs use typed equality unless a named equality interpretation applies. False is distinct from zero. Exact nonintegral decimals use `{"@decimal":"…"}` in result JSON. Preserve the originating selectors when round-tripping evidence.
 
+### Duration evidence
+
+The `duration-minutes` test profile looks up the heading on the issuance supplying each operand. Changing a heading alone cannot retag an older number. Preserve the result of `Design.read` when passing it to `ChainEngine`. A plain mapping copied without its issuance metadata can prove only headings still present in that mapping. An unresolved unit can prompt normalization review. A recognized non-time unit such as millimetres yields `not_comparable` without suggesting a conversion. This is a bounded fixture vocabulary. See the [duration tests](test_chain_units.py).
+
+## Reviewing a derived disagreement
+
+A reader can save the exact carried proof seen by a reviewer. Select all findings in the same local family. This example uses the issued North Quay design from above.
+
+```python
+from attedra_ref.design import Quad
+
+family = tuple(finding["family"])
+proof = [f for f in report(design, "P", 3)["findings"] if tuple(f["family"]) == family]
+review = design.review(Quad("seal-review", "review-03", "chair", None),
+                       3, "P", family, derived=True, expected_basis=proof)
+assert design.exact(review).data["basis"] == proof
+```
+
+The reader recomputes the proof in the addressed frame. An incomplete or stale `expected_basis` fails with `stale_basis`. Without a selector, a local direct conflict takes precedence. Use `derived=True` for the carried family when both exist. Inherited work must be reviewed at its owner.
+
+The generated detection records the evidence, responsible process and frame separately from the reviewer's act. A route-only change retains the earlier review with its original proof. Changed endpoints after review produce a related unreviewed episode. A new coordination agent can inspect the applicable review through the work read. This profile maintains separate direct and chain histories and supports reviews in the literal record frame. See [proof and replay tests](test_chain_review.py).
+
 ## Correctness and adversarial cases
 
 A place is an Item and a property. A state consists of a ground position, place and role. The ground is fixed across transport. Both algorithms attach only existing submitted or selected required grounds to the initial frontier. Every step is justified by a compiled mapping. Induction on path length covers every finite permitted derivation. Since there are only three roles, at most `3GP` distinct states exist for `G` grounds and `P` places. One cycle can yield infinitely many walks without creating infinitely many states. Distance, path and support IDs stay out of the state key.

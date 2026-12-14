@@ -35,6 +35,8 @@ def _reviews(d, project, tick):
     groups = defaultdict(list)
     for review in d._through(tick, "review"):
         saved = review.data
+        if "detection" in saved:
+            continue  # The carried family has its own addressed proof and history.
         if saved["address"] == BASE or saved["project"] == project:
             groups[saved["address"], "conflict", saved["family"]].append(review)
     return groups
@@ -339,6 +341,20 @@ class _Sweep:
             matches = [k for k in incoming if k[1:] == key[1:]
                        and status.get(address, "open") in LIVE and (
                            k[0] == BASE or address[0] == "option" and k[0][0] == "directed")]
+            # The directive taking a source option's final element closes the
+            # source and can transfer its conflict at that very same boundary.
+            # Retirement and unrelated directives cannot establish a transfer.
+            resolving = set()
+            if kind == "conflict" and status.get(address) == "resolved":
+                resolving = {e.ref for e in events if e.op == "direct"
+                             and d._lines[e.data.line].data["source"] == address[1]}
+                lower = ("directed", project), kind, unit
+                if resolving and lower in incoming:
+                    origins = _origins(frames[lower[0]]["findings"][unit])
+                    adopting = resolving & {o.ref for o in origins}
+                    if adopting:
+                        matches.append(lower)
+                        resolving = adopting
             evidence = p["evidence"]
             if kind == "conflict":
                 # Episode evidence is cumulative. Only the last effective
@@ -360,7 +376,8 @@ class _Sweep:
                     d, tick, unit, before, frames[k[0]]["findings"][unit], k[0])]
             for other in matches:
                 transfers[other].append((address, p["begin"]["at"]))
-            refs = _records(d, events, *key, evidence)
+            refs = (tuple(sorted(resolving, key=repr)) if resolving
+                    else _records(d, events, *key, evidence))
             cause = _end_cause(key, status, matches, [e for e in events if e.ref in refs])
             if cause == "underlying_ended" and unit in frames[address]["findings"]:
                 cause = "disagreement_returned"

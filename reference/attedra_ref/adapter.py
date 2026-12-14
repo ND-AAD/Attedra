@@ -24,6 +24,7 @@ from .values import (check_numbers, is_assertion_ref, iter_refs, normalize,
 
 LEGACY = "0.1.0"
 NATIVE = "0.2.0"
+CHAIN = "0.3.0"
 CONTROLS = frozenset({
     "declare_set", "declare_option", "declare_combination", "declare_sub_option",
     "consider", "connect", "register_selection", "track_selection", "direct_option",
@@ -90,7 +91,7 @@ def from_native_ref(ref: dict) -> dict:
 
 
 def _convert(record: dict, origin: str, archive: bool = False) -> dict:
-    if not isinstance(record, dict) or origin not in (LEGACY, NATIVE):
+    if not isinstance(record, dict) or origin not in (LEGACY, NATIVE, CHAIN):
         raise WriteError("format_mismatch")
     if not archive and "origin_format" in record:
         raise WriteError("format_mismatch", "Only an archive can supply origin_format")
@@ -111,14 +112,14 @@ def _convert(record: dict, origin: str, archive: bool = False) -> dict:
     if "values" in out:
         _coordinate(out, origin, upgrade)
         values = out["values"]
-        if not isinstance(values, dict) and not (values is None and origin == NATIVE):
+        if not isinstance(values, dict) and not (values is None and origin != LEGACY):
             raise WriteError("10.2.4", "Invalid Assertion payload")
         if isinstance(values, dict) and "@action" in values and not isinstance(values["@action"], str):
             raise WriteError("10.2.4", "An action must be a string")
         if out["option"] is not None and isinstance(values, dict) and (
                 {"@producer", "@agent", "@distribution", "@published"} & values.keys()):
             raise WriteError("invalid_issuance", "Issuance metadata belongs on base")
-        if origin == NATIVE and isinstance(values, dict) and "@frame" in values:
+        if origin != LEGACY and isinstance(values, dict) and "@frame" in values:
             frame = values["@frame"]
             if not isinstance(frame, dict) or not isinstance(frame.get("design"), dict):
                 raise WriteError("missing_design", "A native recorded frame needs an explicit design")
@@ -141,9 +142,19 @@ def from_legacy(record: dict) -> dict:
     return _convert(record, LEGACY)
 
 
-def from_native(record: dict) -> dict:
-    """Check a 0.2.0 record, requiring explicit options even in nested references."""
-    return _convert(record, NATIVE)
+def from_native(record: dict, *, origin_format=None) -> dict:
+    """An unversioned quad uses 0.2.0. Only an explicit choice enables §14."""
+    if isinstance(record, dict) and "record" in record:
+        if (record.keys() != {"record", "origin_format"}
+                or record["origin_format"] not in (NATIVE, CHAIN)
+                or origin_format is not None and origin_format != record["origin_format"]):
+            raise WriteError("format_mismatch")
+        origin_format, record = record["origin_format"], record["record"]
+    if origin_format is None:
+        origin_format = NATIVE
+    if origin_format not in (NATIVE, CHAIN):
+        raise WriteError("format_mismatch")
+    return _convert(record, origin_format)
 
 
 def _checked(record: dict) -> dict:
@@ -180,7 +191,7 @@ def replay_status(existing: dict, incoming: dict) -> str:
 def control_action(record: dict) -> str | None:
     """Return a recognized §13 action name. A legacy namesake has no control effect."""
     action = (record.get("values") or {}).get("@action")
-    return action if record["origin_format"] == NATIVE and action in CONTROLS else None
+    return action if record["origin_format"] in (NATIVE, CHAIN) and action in CONTROLS else None
 
 
 def _unsupported(value: Any) -> bool:
@@ -216,12 +227,13 @@ def _project_control(values: dict, action: str) -> dict:
 
 def _project(record: dict, blocked: set[Quad], pending: set[Quad], index) -> dict:
     out = _checked(record)
-    native = out["origin_format"] == NATIVE
+    native = out["origin_format"] != LEGACY
+    chained = out["origin_format"] == CHAIN
     action = control_action(out)
     del out["origin_format"]
     if "values" in out:
         key = quad(out)
-        if key.option is not None or out["values"] is None:
+        if chained or key.option is not None or out["values"] is None:
             blocked.add(key)
         elif action:
             out["values"] = _project_control(out["values"], action)

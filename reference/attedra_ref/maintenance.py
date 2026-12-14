@@ -14,8 +14,8 @@ from .errors import WriteError
 from .native_codec import pack, unpack
 from .values import parse_json_text
 
-# Earlier histories can retain superseded reviews and duplicate conflict owners.
-VERSION = 6
+# Older snapshots predate pair-state capture, handover and chain reviews.
+VERSION = 7
 LIMIT = 8
 KINDS = ("direct", "chains")
 

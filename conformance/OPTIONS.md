@@ -8,6 +8,12 @@ A chair reviewed oak versus steel. A new schedule now says pine. The earlier epi
 
 The [history tests](test_history_fidelity.py) also exercise all possible first alignment dates, two independent supports with one directed owner and the links back to directed work when cancellation returns an issue to its option.
 
+## Late pair evidence and the last selected element
+
+A directive at tick 4 requests a connection. A later import proves a builder already connected the pair at tick 2. The directive remains readable with its original requirement and drift. The corrected history reports capture at 4. Inspect `adoption(ref, at)["pair_captures"][need.expectation]` for the candidate witnesses. Each includes `directive_at`, capture time `at`, `issued_at`, `issuer` and the exact `evidence` selector. Check the corresponding `duties` standing before treating a candidate as definite. Missing evidence never proves disconnection. The freshness rules for document issues and withdrawals still apply.
+
+When the last element of an option is directed through a sub-option, the source option resolves. A matching local disagreement ends with `handed_over` and its directed successor cites that period. Earlier reviews stay with the predecessor. A replaced opposing carrier or retirement without transfer keeps the ordinary resolution ending. See [O56–O58 and variants](test_option_gaps.py).
+
 ## Registered previews
 
 For a nonempty selection, pass the quad returned by `register` as `members` in a preview. Registering an empty selection returns `None`, the base address. The registration must exist in the requested project by the read cutoff. The chain report returns sorted members and the original selector in `frame.design.registration`. Historical request lookup uses those members from the earliest applicable tick. A name registered at tick 3 can identify a preview that already answered a request at tick 2. Reading through that name before tick 3 fails with `unavailable_at_cutoff`. See [the preview tests](test_preview_frames.py).

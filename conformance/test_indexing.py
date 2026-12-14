@@ -166,7 +166,7 @@ class IndexTests(unittest.TestCase):
 
     def test_prior_version_cache_cannot_seed_new_periods(self):
         # The previous version's digest alone cannot guarantee current review semantics.
-        with patch.object(maintenance, "VERSION", 5):
+        with patch.object(maintenance, "VERSION", 6):
             self.seed()
             self.assertFalse(any(self.s.audit().values()))
         with psycopg.connect(self.dsn) as conn:

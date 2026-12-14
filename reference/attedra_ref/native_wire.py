@@ -2,7 +2,7 @@
 
 from . import adapter
 from .chains import validate_values
-from .design import Field, Selector, _typed
+from .design import Field, Selector, _typed, contains_carry
 from .errors import WriteError
 from .instants import parse_instant
 from .values import iter_refs, normalize
@@ -158,6 +158,9 @@ def directive(a, q, at, body):
                 ),
                 "incomplete_directive",
             )
+            if contains_carry(p.value):
+                check((rec[0] == adapter.CHAIN) == bool(p.origins - p.inert_origins),
+                      "incomplete_directive")
             used.add(t)
             expectations[f] = t
     check(
@@ -197,10 +200,11 @@ def replay_value(body):
     return _typed(body)
 
 
-def translate(a, q, at, body, expectation):
+def translate(a, q, at, body, expectation, *, origin_format=adapter.NATIVE):
     action = (body or {}).get("@action")
     if not action:
-        validate_values(body)
+        if origin_format == adapter.CHAIN:
+            validate_values(body)
         if expectation:
             check(
                 q.option is None
@@ -306,13 +310,15 @@ def _check_control(body):
                 )
 
 
-def insert(a, record, at, expectation=False, *, _stored=None):
+def insert(a, record, at, expectation=False, *, origin_format=None, _stored=None):
     check(type(at) is int and type(expectation) is bool, "invalid_event")
-    row = adapter.from_native(record)
+    row = adapter.from_native(record, origin_format=origin_format)
+    fmt = row["origin_format"]
     q = adapter.quad(row)
     body = normalize(row["values"])
     previous = a.rows.get(q)
     if previous:
+        check(previous[0] == fmt, "format_mismatch")
         check(
             previous[2]
             and previous[2].get("wire")
@@ -328,7 +334,7 @@ def insert(a, record, at, expectation=False, *, _stored=None):
     try:
         if _stored is None or "profile" in _stored[2]:
             _check_control(body)
-        op, args, kwargs = translate(a, q, at, body, expectation)
+        op, args, kwargs = translate(a, q, at, body, expectation, origin_format=fmt)
         if "@after" in (body or {}):
             check(op in ("state", "connection", "direct"))
             after = selector(body["@after"])
@@ -341,6 +347,6 @@ def insert(a, record, at, expectation=False, *, _stored=None):
                 # The receipt keeps the original payload. Only the domain values
                 # belong in the Design event, where order has its own field.
                 args = ({k: v for k, v in body.items() if k != "@after"},)
-        return a.apply(op, (q, at, *args), kwargs, raw=body, stored=_stored)
+        return a.apply(op, (q, at, *args), kwargs, raw=body, stored=_stored, origin_format=fmt)
     except (KeyError, TypeError, AttributeError, IndexError) as exc:
         raise WriteError("invalid_control") from exc

@@ -9,13 +9,13 @@ from __future__ import annotations
 import json
 from collections import defaultdict, deque
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext
 from itertools import combinations
 from typing import NamedTuple
 
 from . import chain_oracle
-from .design import Field, Position, Selector, _issue_key, _typed
+from .design import Field, Position, Selector, _ResolvedRows, _issue_key, _typed, contains_carry
 from .errors import WriteError
 from .native_codec import pack, unpack
 from .values import check_numbers, number_in_range
@@ -113,17 +113,12 @@ def validate_rule(value):
 def validate_values(values):
     """Validate native statements at the input boundary, before Design.state."""
 
-    def nested(x):
-        if isinstance(x, dict):
-            return "@carry" in x or any(nested(v) for v in x.values())
-        return isinstance(x, list) and any(nested(v) for v in x)
-
     check_numbers(values)
     if values is not None:
         if not isinstance(values, dict) or "@carry" in values:
             raise WriteError("invalid_carry")
         for v in values.values():
-            if nested(v):
+            if contains_carry(v):
                 validate_rule(v)
     return values
 
@@ -197,8 +192,9 @@ def _primary(pos):
 class Graph:
     """Compile a single admissible candidate and track dependencies by ground."""
 
-    def __init__(self, rows, scopes, frame, method, old=None):
+    def __init__(self, rows, scopes, frame, method, old=None, *, headers=None):
         self.rows = rows
+        self.headers = _issuance_headers(rows) if headers is None else headers
         self.scopes = {} if scopes is None else scopes
         self.frame = frame
         self.members = {}
@@ -226,6 +222,17 @@ class Graph:
                     dict(**_ground(f), reason=p.state, origins=_origins(p))
                 )
                 continue
+            if p.inert_origins:
+                # Keep the unmodified position for direct reads. A coequal
+                # extension cannot serve as a second witness for the rule.
+                self.excluded.append(dict(
+                    **_ground(f), reason="unsupported",
+                    origins=_origins(replace(p, origins=p.inert_origins)),
+                ))
+                active = p.origins - p.inert_origins
+                if not active:
+                    continue
+                rows[f] = p = replace(p, origins=active, inert_origins=frozenset())
             self.by_property[f.prop].append(f)
             self.grounds.append(f)
             if isinstance(p.value, dict) and "@carry" in p.value:
@@ -508,19 +515,21 @@ class Graph:
         return self.walks[s.field].distance[s]
 
     def header(self, s):
-        f = s.field
-        head = self.rows.get(Field(f.source, f.source, "duration_unit"))
-        if (
-            head
-            and head.state == "stated"
-            and any(
-                a.ref.context == b.ref.context and b.ref.option is None
-                for a in self.rows[f].origins
-                if a.ref.source == f.source and a.prop
-                for b in head.origins
-            )
-        ):
-            return head
+        # The author of an adopted proposal can differ from the owing issuer.
+        # A directive itself is never evidence of the proposal's unit.
+        pos = self.rows[s.field]
+        issues = {(o.ref.source, o.ref.context) for o in pos.origins if o.prop}
+        heads = [self.headers[k] for k in issues if k in self.headers]
+        if not heads:
+            return None
+        same = len({h.meaning() for h in heads}) == 1
+        complete = len(heads) == len(issues) or isinstance(pos.value, dict)
+        return Position(
+            "stated" if same and complete else "unresolved",
+            heads[0].value if same else None,
+            frozenset(o for h in heads for o in h.origins),
+            max(h.at for h in heads),
+        )
 
     def _comparison(self, a, b):
         name = self.frame.get("interpretation") or "literal"
@@ -773,6 +782,32 @@ class Graph:
         return out
 
 
+def _issuance_headers(rows):
+    """A plain caller-supplied mapping can establish only the headings present."""
+    if hasattr(rows, "issuance_headers"):
+        return rows.issuance_headers
+    return {
+        (f.source, o.ref.context): Position(p.state, p.value, frozenset([o]), p.at)
+        for f, positions in rows.items()
+        if f.item == f.source and f.prop == "duration_unit"
+        for p in positions if p.state == "stated"
+        for o in p.origins if o.ref.option is None and o.prop == f.prop
+    }
+
+
+# A small, explicit set of non-time units for the duration-minutes fixture.
+# These identify a domain mismatch. They don't enable any extra conversions.
+_NON_TIME_UNITS = frozenset(
+    "mm cm m km in ft yd mm2 cm2 m2 ft2 mm² cm² m² ft² m3 m³ L g kg lb N kN Pa kPa MPa °C °F K".split()
+)
+
+
+def _incompatible_duration(values, heads):
+    units = [h.value for h in heads if h]
+    units.extend(v["unit"] for v in values if isinstance(v, dict) and "unit" in v)
+    return any(isinstance(unit, str) and unit in _NON_TIME_UNITS for unit in units)
+
+
 def _compare(name, version, values, roles, heads, prop):
     info = {
         "interpretation": name,
@@ -782,7 +817,9 @@ def _compare(name, version, values, roles, heads, prop):
 
     def fail(reason="not_comparable"):
         result = dict(info, kind="limited", limitation=reason)
-        if reason == "not_comparable":
+        if reason == "not_comparable" and not (
+            name == "duration-minutes" and _incompatible_duration(values, heads)
+        ):
             result["code"] = "normalization_review_suggested"
         return result
 
@@ -812,6 +849,8 @@ def _compare(name, version, values, roles, heads, prop):
         for val, h in zip(values, heads):
             factor = 1
             if name == "duration-minutes":
+                if h and h.state != "stated":
+                    return fail()
                 unit = h.value if h else None
                 if isinstance(val, dict) and val.keys() == {"amount", "unit"}:
                     if h and val["unit"] != unit:
@@ -946,7 +985,7 @@ class ChainEngine:
             for p in choices:
                 if not p.origins:
                     raise WriteError("missing_origin")
-                if p.state == "stated":
+                if p.state == "stated" and p.origins - p.inert_origins:
                     validate_values({f.prop: p.value})
                     if (
                         isinstance(p.value, dict)
@@ -957,8 +996,9 @@ class ChainEngine:
         graphs = []
         limited = None
         frozen = deepcopy(rows)
+        headers = _issuance_headers(frozen) if frame.get("interpretation") == "duration-minutes" else {}
         candidates = []
-        for candidate in _candidates(frozen, self.after, self.issue_ticks, self.withdrawals):
+        for candidate in _candidates(frozen, self.after, self.issue_ticks, self.withdrawals, headers=headers):
             if len(candidates) >= self.max_candidates:
                 limited = "evaluation_limit"
                 break
@@ -967,7 +1007,7 @@ class ChainEngine:
             # Preserve the settled component when only ordinary, non-structural
             # grounds vary. Never publish the first few explored alternatives.
             stable = {f: ps[0] for f, ps in frozen.items() if len(ps) == 1}
-            g = Graph(stable, scopes, frame, self.method)
+            g = Graph(stable, scopes, frame, self.method, headers=headers)
             links = {r["along"] for r in g.rules.values()}
             tied = [f for f, ps in frozen.items() if len(ps) > 1]
             if all(
@@ -989,7 +1029,7 @@ class ChainEngine:
             candidates = []
         for candidate in candidates:
             old = self.graphs[0] if len(self.graphs) == 1 and not graphs else None
-            graphs.append(Graph(candidate, scopes, frame, self.method, old))
+            graphs.append(Graph(candidate, scopes, frame, self.method, old, headers=headers))
         limited = limited or ("inconsistent_order" if not graphs else None)
         if self.graphs or self.limited:
             prior = (self.graphs, self.frame, self.limited)
@@ -1163,7 +1203,8 @@ def _witnesses(choices, withdrawals, issue_ticks):
         if _same_line_tie(p, withdrawals):
             for origin in sorted(p.origins, key=repr):
                 tick = issue_ticks.get(origin.ref, p.at)
-                yield Position(p.state, p.value, frozenset([origin]), tick)
+                yield replace(p, origins=frozenset([origin]), at=tick,
+                              inert_origins=p.inert_origins.intersection([origin]))
         else:
             yield p
 
@@ -1190,12 +1231,32 @@ def _visible_origins(shared, issues, order):
                     pending.append(earlier)
         origins = frozenset(o for o in p.origins if issues[o.ref] not in superseded)
         if origins != p.origins:
-            revised[f] = Position(p.state, p.value, origins, p.at)
+            revised[f] = replace(p, origins=origins, inert_origins=p.inert_origins & origins)
     return revised
 
 
-def _candidates(rows, after, issue_ticks, withdrawals):
-    """Use a consistent winning issue across all tied positions."""
+def _candidates(rows, after, issue_ticks, withdrawals, *, headers=None):
+    """Resolve one issue order on a private snapshot, retaining issuance evidence."""
+    if headers is None:
+        headers = _issuance_headers(rows)
+    # Two equal literals can have different units or executable meanings.
+    # Split before applying the evaluation limit so the fallback graph never
+    # treats either ambiguous rule or quantity as settled.
+    for field, positions in rows.items():
+        pos = positions[0]
+        if len(positions) != 1 or not _same_line_tie(pos, withdrawals):
+            continue
+        split = pos.inert_origins and pos.origins - pos.inert_origins
+        value = pos.value
+        if headers and (type(value) in (int, Decimal) or
+                        isinstance(value, dict) and value.keys() == {"amount", "unit"}):
+            units = {
+                h.meaning() if (h := headers.get((o.ref.source, o.ref.context))) else None
+                for o in pos.origins if o.prop
+            }
+            split = len(units) > 1
+        if split:
+            rows[field] = tuple(_witnesses(positions, withdrawals, issue_ticks))
     initial = {key: ps[0] for key, ps in rows.items() if len(ps) == 1}
     shared = {key: p for key, p in initial.items() if _same_line_tie(p, withdrawals)}
     tied = [
@@ -1231,7 +1292,8 @@ def _candidates(rows, after, issue_ticks, withdrawals):
     while pending:
         i, order, chosen = pending.pop()
         if i == len(tied):
-            yield initial | chosen | _visible_origins(shared, issues, order)
+            candidate = initial | chosen | _visible_origins(shared, issues, order)
+            yield _ResolvedRows(candidate, headers) if headers else candidate
             continue
         f, ps = tied[i]
         for winner in reversed(ps):

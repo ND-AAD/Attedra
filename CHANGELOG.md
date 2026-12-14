@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.4.dev1 · Development
+
+- Capture a required connection or disconnection at adoption when earlier evidence proves the pair was already in that state. Retain the issuer, act time and any uncertainty. Hand over an equivalent final sub-option conflict with its predecessor.
+- Preserve the format of incoming quads. Use the [explicit 0.3.0 envelope](conformance/NATIVE.md#rule-admission-and-replay) to submit an executable chain rule. Older unmarked wire receipts that automatically promoted rules require reconciliation.
+- Review a [derived disagreement](conformance/CHAINS.md#reviewing-a-derived-disagreement) with its proof. Keep a review through a route change and reopen the work when the compared endpoints change.
+- Use the supplying issue’s duration heading after sparse revisions. Withhold conversion suggestions for known incompatible quantities.
+- Use version 7 checkpoints. See [verification](CONFORMANCE.md) and the [draft comparisons](specification/0.3.0-draft/Comparison.md).
+
 ## 0.3.3 · 14 December 2026
 
 - Keep typed participant and milestone identities distinct from reserved strings. Apply listing scope, expose uncertain timing and include dependents and corrections in exact reads.

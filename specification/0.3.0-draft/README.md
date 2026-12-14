@@ -1,6 +1,6 @@
 # Attedra specification 0.3.0 · Review draft
 
-**14 December 2026** · [Published 0.2.0](../../Attedra_Specification.md) · [§13 Design options](../../Design_Options.md) · [§14 Chained assertions](Chained_Assertions.md) · [Comparison with reference 0.3.3](Comparison.md)
+**14 December 2026** · [Published 0.2.0](../../Attedra_Specification.md) · [§13 Design options](../../Design_Options.md) · [§14 Chained assertions](Chained_Assertions.md) · [Reference comparisons](Comparison.md)
 
 A drawing lists a door type. A detail describes that type. A specification sets a requirement for doors serving a particular room. A reader should be able to find the disagreement at the door and show which documents and links produced it. The reader must still be able to say that **no source stated the disputed value directly on that door**.
 

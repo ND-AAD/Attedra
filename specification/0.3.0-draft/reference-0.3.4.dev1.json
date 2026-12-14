@@ -1,0 +1,287 @@
+{
+  "matches": 11,
+  "gaps": [],
+  "cases": {
+    "O55": {
+      "status": "MATCH",
+      "expected": {
+        "whole": "incomplete_directive",
+        "subset": "accepted",
+        "after_cancel": {
+          "seal": [
+            "B"
+          ],
+          "finish": []
+        },
+        "supports": {
+          "seal": [
+            "A",
+            "B"
+          ],
+          "finish": [
+            "A"
+          ]
+        }
+      },
+      "observed": {
+        "whole": "incomplete_directive",
+        "subset": "accepted",
+        "supports": {
+          "seal": [
+            "A",
+            "B"
+          ],
+          "finish": [
+            "A"
+          ]
+        },
+        "after_cancel": {
+          "seal": [
+            "B"
+          ],
+          "finish": []
+        }
+      }
+    },
+    "O56": {
+      "status": "MATCH",
+      "expected": {
+        "active_at_4": true,
+        "drift": true,
+        "duty_at_4": "captured",
+        "outstanding": 0,
+        "evidence": [
+          [
+            2,
+            "builder"
+          ]
+        ]
+      },
+      "observed": {
+        "active_at_4": true,
+        "drift": true,
+        "duty_at_4": "captured",
+        "outstanding": 0,
+        "evidence": [
+          [
+            2,
+            "builder"
+          ]
+        ]
+      }
+    },
+    "O57": {
+      "status": "MATCH",
+      "expected": {
+        "active_at_4": false,
+        "drift": true,
+        "duty_at_4": "captured",
+        "outstanding": 0,
+        "evidence": [
+          [
+            2,
+            "builder"
+          ]
+        ]
+      },
+      "observed": {
+        "active_at_4": false,
+        "drift": true,
+        "duty_at_4": "captured",
+        "outstanding": 0,
+        "evidence": [
+          [
+            2,
+            "builder"
+          ]
+        ]
+      }
+    },
+    "O58": {
+      "status": "MATCH",
+      "expected": {
+        "source": "resolved",
+        "ending": "handed_over",
+        "at": [
+          4,
+          4
+        ],
+        "owner": [
+          "directed",
+          "P"
+        ],
+        "related": [
+          [
+            "option",
+            "A",
+            2
+          ]
+        ]
+      },
+      "observed": {
+        "source": "resolved",
+        "ending": "handed_over",
+        "at": [
+          4,
+          4
+        ],
+        "owner": [
+          "directed",
+          "P"
+        ],
+        "related": [
+          [
+            "option",
+            "A",
+            2
+          ]
+        ]
+      }
+    },
+    "O59": {
+      "status": "MATCH",
+      "expected": {
+        "new_issue": "line_closed",
+        "correction": "accepted",
+        "preview_at_4_5": [
+          null,
+          "oak"
+        ],
+        "frozen_at_4": [
+          2,
+          "oak"
+        ],
+        "duty_at_4": "outstanding",
+        "drift": true
+      },
+      "observed": {
+        "new_issue": "line_closed",
+        "correction": "accepted",
+        "preview_at_4_5": [
+          null,
+          "oak"
+        ],
+        "frozen_at_4": [
+          2,
+          "oak"
+        ],
+        "duty_at_4": "outstanding",
+        "drift": true
+      }
+    },
+    "D01": {
+      "status": "MATCH",
+      "expected": [
+        {
+          "kind": "conflict",
+          "family": [
+            "oven",
+            "duration",
+            "book",
+            "book"
+          ]
+        }
+      ],
+      "observed": [
+        {
+          "kind": "conflict",
+          "family": [
+            "oven",
+            "duration",
+            "book",
+            "book"
+          ]
+        }
+      ]
+    },
+    "D02": {
+      "status": "MATCH",
+      "expected": {
+        "adapter": "0.2.0",
+        "stored": "0.2.0",
+        "findings": 0
+      },
+      "observed": {
+        "adapter": "0.2.0",
+        "stored": "0.2.0",
+        "findings": 0
+      }
+    },
+    "D03": {
+      "status": "MATCH",
+      "expected": "exact",
+      "observed": "exact"
+    },
+    "D04": {
+      "status": "MATCH",
+      "expected": {
+        "first": [
+          {
+            "kind": "below",
+            "difference": -15
+          }
+        ],
+        "second": [
+          {
+            "kind": "below",
+            "difference": -15
+          }
+        ]
+      },
+      "observed": {
+        "first": [
+          {
+            "kind": "below",
+            "difference": -15
+          }
+        ],
+        "second": [
+          {
+            "kind": "below",
+            "difference": -15
+          }
+        ]
+      }
+    },
+    "D05": {
+      "status": "MATCH",
+      "expected": [
+        {
+          "kind": "limited",
+          "limitation": "not_comparable"
+        }
+      ],
+      "observed": [
+        {
+          "kind": "limited",
+          "limitation": "not_comparable"
+        }
+      ]
+    },
+    "D06": {
+      "status": "MATCH",
+      "expected": [
+        {
+          "kind": "conflict",
+          "distance": 1,
+          "indices": [
+            0,
+            1
+          ],
+          "back_edges": 1
+        }
+      ],
+      "observed": [
+        {
+          "kind": "conflict",
+          "distance": 1,
+          "indices": [
+            0,
+            1
+          ],
+          "back_edges": 1
+        }
+      ]
+    }
+  }
+}

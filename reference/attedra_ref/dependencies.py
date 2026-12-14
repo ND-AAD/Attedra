@@ -16,7 +16,7 @@ def _exact(ref):
     return "quad:" + digest(ref)
 
 
-def mentions(event, body):
+def mentions(event, body, *, executable=True):
     """Namespaced keys avoid collisions between IDs, properties and selectors."""
     ref = event.ref
     keys = {"item:" + ref.item, "op:" + event.op, "issuer:" + ref.source}
@@ -95,10 +95,12 @@ def mentions(event, body):
                 "property:" + data["family"][1],
             )
         )
-        for side in data["basis"][1]:
-            for pos in side:
-                for origin in pos.origins:
-                    reference(origin.ref)
+        # For a chain review the full typed basis is already in the body.
+        if "detection" not in data:
+            for side in data["basis"][1]:
+                for pos in side:
+                    for origin in pos.origins:
+                        reference(origin.ref)
         if data["address"][0] == "option":
             keys.add("line:" + data["address"][1])
     if isinstance(data, Selector):
@@ -110,7 +112,7 @@ def mentions(event, body):
     if op in ("state", "correct"):
         for prop, value in (body or {}).items():
             keys.add("property:" + prop)
-            if isinstance(value, dict) and "@carry" in value:
+            if executable and isinstance(value, dict) and "@carry" in value:
                 rule = value["@carry"]
                 scope = rule["scope"]["id"]
                 keys.update(
@@ -133,7 +135,7 @@ def describe(account):
     graph = defaultdict(set)
     along = set()
     for ref, e in account.design._events.items():
-        keys = mentions(e, account.rows[ref][1])
+        keys = mentions(e, account.rows[ref][1], executable=account.rows[ref][0] == "0.3.0")
         indexed[ref] = keys
         items = {k[5:] for k in keys if k.startswith("item:")}
         counts.update(items)

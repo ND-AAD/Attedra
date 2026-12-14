@@ -222,6 +222,127 @@ def _detection_basis(design, rows):
     return _key([basis(row) for row in rows])
 
 
+def _material(rows):
+    """The compared endpoints and meanings. Extra paths do not change the verdict."""
+    return {
+        _key(
+            [
+                v["kind"],
+                v["comparison"],
+                [[s["ground"], s["role"], s["value"]] for s in v["sides"]],
+            ]
+        )
+        for row in rows
+        for v in row.get("alternatives", [row])
+    }
+
+
+def review_basis(design, project, at, address, family, expected):
+    """Freeze a definite local comparison and its proof at admission, including reissues."""
+    mode, line = address
+    result = report(
+        design, project, at, mode, option=line if mode == "option" else None
+    )
+    found = _families(result).get(family)
+    if expected is not None and (not found or digest(found) != digest(expected)):
+        raise WriteError("stale_basis")
+    if not found or _uncertain(result, family):
+        raise WriteError("invalid_target")
+    # Only the owning address can receive a review. A hand-over at a later
+    # cutoff does not invalidate a review of the earlier local story.
+    period = next(
+        (
+            p
+            for p in incremental(design, project, through=at)
+            if p["kind"] == "chain"
+            and p["unit"] == family
+            and p["address"] == address
+            and p["end"] is None
+            and "superseded" not in p
+        ),
+        None,
+    )
+    if period is None:
+        raise WriteError("invalid_target")
+    basis = {}
+    for row in found:
+        for variant in row.get("alternatives", [row]):
+            for r in variant["basis"]:
+                basis[_key(r)] = r
+                if r["@ref"] == "assertion" and quad(r) in design._corrections:
+                    witness = as_ref(Selector(design._corrections[quad(r)].ref))
+                    basis[_key(witness)] = witness
+    change = period["changes"][-1]
+    subject, prop, left, right = family
+    detection = {
+        "@action": "detect",
+        "@x-generated-by": "attedra_ref.chain_history",
+        "@story": {
+            "kind": "conflict",
+            "subject": {"@ref": "item", "id": subject},
+            "property": prop,
+            "sources": [{"@ref": "item", "id": s} for s in (left, right)],
+        },
+        "@frame": result["frame"],
+        "@basis": [basis[k] for k in sorted(basis)],
+        "@chain": {
+            "change": change["cause"],
+            "findings": found,
+            "causes": [as_ref(Selector(ref)) for ref in change["records"]],
+            "limitations": [],
+        },
+    }
+    return dict(
+        project=project,
+        address=address,
+        family=family,
+        begin=period["begin"]["at"],
+        basis=found,
+        detection=detection,
+    )
+
+
+def _review_boundary(design, old, incoming, found, change):
+    """Return the new episode when a reviewed endpoint changed, or the same one."""
+    if not incoming and not old.get("reviews"):
+        return old
+    refs = set(old.get("reviews", ())) | {r.ref for r in incoming}
+    material = _material(found)
+    changed = {
+        ref for ref in refs if _material(design._events[ref].data["basis"]) != material
+    }
+    if changed:
+        boundary = change("ends")
+        boundary["prior_reviews"] = tuple(sorted(changed, key=repr))
+        tick = boundary["at"]
+        ties = {
+            ref
+            for ref in changed
+            if design._events[ref].at == tick
+            and any(
+                not design._precedes(ref, q) and not design._precedes(q, ref)
+                for q in boundary["records"]
+            )
+        }
+        if ties:
+            boundary["tied"] = tuple(sorted(ties, key=repr))
+        if not boundary["records"]:
+            boundary["records"] = boundary["prior_reviews"]
+        # A backfill can put the change at the review's own opening tick.
+        # Preserve the old citation without inventing a zero-length period.
+        if old["begin"]["at"] == tick:
+            old["begin"].update(boundary)
+        else:
+            old["superseded"] = boundary
+            new = dict(address=old["address"], kind="chain", unit=old["unit"],
+                       begin=boundary, changes=[], end=None)
+            _relate(new, old)
+            old = new
+    if refs - changed:
+        old["reviews"] = tuple(sorted(refs - changed, key=repr))
+    return old
+
+
 def _ending(result, family, prior, relevant, previous):
     endpoints = {
         (quad(r), r.get("property"))
@@ -368,6 +489,7 @@ def incremental(
     method="queue",
     interpretation=None,
     version=None,
+    through=None,
 ):
     """Replay corrected event ticks from an inclusive boundary.
 
@@ -375,7 +497,7 @@ def incremental(
     project, interpretation and visible account. For a backfill or correction,
     rewind to the earliest affected effective tick, including a removed tick.
     An empty seed is valid when no work predates start. Omit start and seed
-    to rebuild everything.
+    to rebuild everything. Set through to stop after an inclusive review cutoff.
 
     After every completed tick call save(tick, periods), then stop(tick, periods).
     Both observe a tuple of live dictionaries. Serialize or copy it immediately
@@ -384,20 +506,30 @@ def incremental(
     """
     events = defaultdict(list)
     for e in design._account.values():
-        if start is None or e.at >= start:
+        if (start is None or e.at >= start) and (through is None or e.at <= through):
             events[e.at].append(e)
     history = list(deepcopy(seed or ()))
     active, cleared = {}, {}
+    superseded = defaultdict(list)
     # Open periods must point to the dictionaries in history. Their previous
     # findings, limitations and suppression evidence control the next transition.
     for period in history:
         if period["end"] is not None:
             continue
         key = period["address"], period["unit"]
+        if "superseded" in period:
+            superseded[key].append(period)
+            continue
         target = active if period["kind"] == "chain" else cleared
         target[key] = period
     for at, batch in sorted(events.items()):
         relevant = batch
+        reviews = defaultdict(list)
+        if interpretation is None and version is None:
+            for event in batch:
+                if (event.op == "review" and "detection" in event.data
+                        and event.data["project"] == project):
+                    reviews[event.data["address"], event.data["family"]].append(event)
 
         def change(label):
             return dict(
@@ -405,6 +537,12 @@ def incremental(
                 cause=label,
                 records=tuple(sorted((e.ref for e in relevant), key=repr)),
             )
+
+        def end(key, period, why):
+            boundary = change(why)
+            period["end"] = boundary
+            for earlier in superseded.pop(key, ()):
+                earlier["end"] = boundary
 
         addresses = [("base", None), ("directed", project)]
         # A sub option shares its source's parents, so depth alone is insufficient.
@@ -548,7 +686,7 @@ def incremental(
                                 why = "carry_ended"
                             else:
                                 why = _ending(result, family, prior, relevant, previous_report)
-                            old["end"] = change(why)
+                            end(key, old, why)
                             active.pop(key)
                     continue
                 if not old:
@@ -565,6 +703,13 @@ def incremental(
                     )
                     history.append(old)
                     active[key] = old
+                # Reviews attach to the episode seen, even if late evidence
+                # changes what was effective at the review's own tick.
+                successor = _review_boundary(design, old, reviews.get(key, ()), found, change)
+                if successor is not old:
+                    superseded[key].append(old)
+                    history.append(successor)
+                    active[key] = old = successor
                 previous = old["changes"][-1] if old["changes"] else {}
                 prior_findings = previous.get("findings", [])
                 if previous.get("limitations") != limited or (
@@ -573,15 +718,13 @@ def incremental(
                         or _detection_basis(design, prior_findings) != _detection_basis(design, found)
                     )
                 ):
-                    cause = (
-                        "initial"
-                        if not previous
-                        else "restored"
-                        if previous["cause"] == "limited"
-                        else "support"
-                    )
+                    if not previous:
+                        cause = "ends" if old["begin"]["cause"] == "ends" else "initial"
+                    else:
+                        cause = "restored" if previous["cause"] == "limited" else "support"
+                    transition = old["begin"] if cause == "ends" else change(cause)
                     old["changes"].append(
-                        dict(change(cause), findings=found, limitations=limited)
+                        dict(transition, findings=found, limitations=limited)
                     )
         # Taking the final element resolves a source before its option frame
         # can be read. The conflict can still move to the new directed story.
@@ -611,7 +754,7 @@ def incremental(
                         if _equivalent(design, found, departing[line].get(family)):
                             why = "handed_over"
                             _relate(receiving, old)
-                old["end"] = change(why)
+                end(key, old, why)
         if save is not None or stop is not None:
             checkpoint = tuple(history)
             if save is not None:

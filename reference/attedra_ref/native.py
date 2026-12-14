@@ -14,7 +14,7 @@ from secrets import token_hex
 
 from . import adapter, chain_history, dependencies, maintenance
 from .chains import as_ref, validate_values
-from .design import Design, Quad, Selector, _typed
+from .design import Design, Quad, Selector, _typed, contains_carry
 from .errors import WriteError
 from .native_codec import digest, pack, unpack
 from .native_wire import withdrawal_target
@@ -38,7 +38,7 @@ ZERO = "0" * 64
 PREFIX = "@attedra/"
 # Part of the chained receipt only. Absence identifies the original reader's
 # projection and validation rules, never a mode selectable by a wire caller.
-RECORD_PROFILE = "0.3.3"
+RECORD_PROFILE = "0.3.3"  # Retain the ordinary projection for earlier receipts.
 COLUMNS = (
     'item_id,context_id,source_id,option_id,origin_format,"values",admission,receipt'
 )
@@ -69,6 +69,14 @@ def _record(e, design, *, rows=None, legacy_targets=False):
     op, data = e.op, e.data
     if op == "state":
         return data
+    if op == "review" and "detection" in data:
+        detection = data["detection"]
+        return {
+            "@action": "review",
+            "@basis": detection["@basis"],
+            "@frame": detection["@frame"],
+            "@x-detection": detection,
+        }
     if op == "direct":
         targets, required = {}, []
         basis = set(data.basis)
@@ -322,7 +330,7 @@ class Account:
         view._periods = {}
         return view
 
-    def apply(self, op, args, kwargs, raw=UNSET, stored=None):
+    def apply(self, op, args, kwargs, raw=UNSET, stored=None, *, origin_format=None):
         require(op in MUTATIONS or op in ("declare_set", "expectation"))
         current = stored is None or "profile" in stored[2]
         if op == "direct" and raw is UNSET:
@@ -332,6 +340,23 @@ class Account:
         adapter.quad(ref._asdict())
         require(not any(v and v.startswith(PREFIX) for v in ref), "reserved_coordinate")
         previous = self.rows.get(ref)
+        # Typed state() is the rule-authoring API. Raw quad admission never
+        # selects a vocabulary from the shape of a user's document.
+        fmt = origin_format or adapter.NATIVE
+        if op == "state":
+            values = args[2] if len(args) > 2 else kwargs["values"]
+            if raw is UNSET:
+                fmt = kwargs.get("origin_format", adapter.CHAIN if contains_carry(values) else adapter.NATIVE)
+            require(fmt in (adapter.NATIVE, adapter.CHAIN), "format_mismatch")
+            if previous:
+                require(previous[0] == fmt, "format_mismatch")
+        if op == "correct" and contains_carry(kwargs.get("values")):
+            target = args[2] if len(args) > 2 else kwargs["target"]
+            original = self.design.exact(target)
+            # Corrections retain the target's vocabulary. Enabling a new
+            # rule at a 0.2.0 coordinate needs an attributable fresh issue.
+            fmt = self.rows[target][0]
+            require(fmt == adapter.CHAIN or original.opaque, "format_mismatch")
         if previous:
             require(previous[2] is not None and previous[2]["op"] == op, "occupied")
             if raw is not UNSET or previous[2].get("wire"):
@@ -343,12 +368,13 @@ class Account:
                 )
                 return ref
         if op == "state":
-            values = args[2] if len(args) > 2 else kwargs["values"]
-            validate_values(values)
+            if fmt == adapter.CHAIN:
+                validate_values(values)
             if values is not None:
-                adapter.from_native(dict(ref._asdict(), values=values))
+                adapter.from_native(dict(ref._asdict(), values=values), origin_format=fmt)
         if op == "correct" and kwargs.get("values") is not None:
-            validate_values(kwargs["values"])
+            if fmt == adapter.CHAIN:
+                validate_values(kwargs["values"])
             adapter.from_native(dict(ref._asdict(), values=kwargs["values"]))
         if op in ("expectation", "declare_set"):
             require(raw is not UNSET)
@@ -356,7 +382,9 @@ class Account:
             if op == "declare_set":
                 self.projects.add(body["@project"]["id"])
         else:
-            if op == "direct" and raw is not UNSET:
+            if op == "state" and raw is not UNSET:
+                result = self.design.state(*args, **kwargs, origin_format=fmt)
+            elif op == "direct" and raw is not UNSET:
                 # Reconstruct generated units from already verified admissions.
                 # The submitted call and its receipt keep their public selectors.
                 result = self.design.direct(
@@ -370,6 +398,8 @@ class Account:
                 require(stored is None)
                 return result
             event = self.design.exact(ref)
+            if op == "review" and "detection" in event.data:
+                fmt = adapter.CHAIN
             # Before this review the typed projection omitted frame.scope and
             # collapsed coequal origins. Reconstruct that precise shape only for
             # its existing receipts. Both paths still verify the full digest.
@@ -426,30 +456,26 @@ class Account:
                         # without replacing the historical public identity.
                         self.resolved_units[unit] = n.expectation
                         if q not in self.rows:
-                            rule = (
-                                isinstance(n.proposed.value, dict)
-                                and "@carry" in n.proposed.value
+                            rule = contains_carry(n.proposed.value) and (
+                                n.proposed.origins - n.proposed.inert_origins
                             )
-                            self.add(q, "0.3.0" if rule else "0.2.0", val, None, None)
+                            self.add(q, adapter.CHAIN if rule else adapter.NATIVE, val, None, None)
                         else:
                             require(_typed(self.rows[q][1]) == _typed(val), "occupied")
-        has_rule = False
-        for v in (body or {}).values():
-            if isinstance(v, dict) and "@carry" in v:
-                has_rule = self.carries = True
-                self.projects.add(v["@carry"]["scope"]["id"])
-        if op == "correct":
-            for v in (kwargs.get("values") or {}).values():
+        if fmt == adapter.CHAIN and op in ("state", "correct", "expectation"):
+            payload = kwargs.get("values") if op == "correct" else body
+            for v in (payload or {}).values():
                 if isinstance(v, dict) and "@carry" in v:
-                    has_rule = self.carries = True
+                    self.carries = True
                     self.projects.add(v["@carry"]["scope"]["id"])
-        fmt = "0.3.0" if has_rule else "0.2.0"
         command = pack((args, kwargs))
         receipt = dict(
             op=op, at=at, call=command, prior=self.head, wire=raw is not UNSET
         )
         if current:
             receipt["profile"] = RECORD_PROFILE
+        if raw is not UNSET and (stored is None or "origin_format" in stored[2]):
+            receipt["origin_format"] = fmt
         if op == "direct":
             receipt["frozen"] = pack(event.data)
             receipt["comparison"] = "literal-typed-v1"
@@ -491,11 +517,16 @@ class Account:
         if receipt["wire"]:
             from .native_wire import insert
 
+            # Pre-draft wire receipts inferred 0.3.0 from spelling alone.
+            # They cannot establish affirmative activation on import.
+            fmt = receipt.get("origin_format", adapter.NATIVE)
+            require(fmt == record[0])
             insert(
                 self,
                 dict(ref._asdict(), values=body),
                 receipt["at"],
                 receipt["op"] == "expectation",
+                origin_format=fmt,
                 _stored=stored,
             )
         else:
@@ -897,7 +928,11 @@ class NativeSession:
     def reviewed_basis(self, ref):
         """Full document and selector basis, separate from frozen sub-option elements."""
         payload = self.record(ref)["values"]
-        require((payload or {}).get("@action") == "direct_option", "invalid_target")
+        require(
+            (payload or {}).get("@action") == "direct_option"
+            or (payload or {}).get("@action") == "review" and "@x-detection" in payload,
+            "invalid_target",
+        )
         return payload["@basis"]
 
     def reviewed_differences(self, ref, *, cutoff_tick=None):
@@ -1001,15 +1036,15 @@ class NativeSession:
                 errors.append((p, "periods"))
         return {"differences": errors, "unverified": []}
 
-    def insert(self, record, *, at, expectation=False):
+    def insert(self, record, *, at, expectation=False, origin_format=None):
         """Insert a §13 record under host-resolved effective and context semantics."""
         from .native_wire import insert
 
         if self._active is None:
             with self.batch():
-                return self.insert(record, at=at, expectation=expectation)
+                return self.insert(record, at=at, expectation=expectation, origin_format=origin_format)
         try:
-            return insert(self._active, record, at, expectation)
+            return insert(self._active, record, at, expectation, origin_format=origin_format)
         except Exception:
             self._active.failed = True
             raise

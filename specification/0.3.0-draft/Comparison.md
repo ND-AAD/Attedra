@@ -1,12 +1,23 @@
-# What a 0.3.3 reader recovers under the draft
+# Draft comparisons across reference versions
 
-**14 December 2026** · [Proposed amendments](README.md) · [§14 Chained assertions](Chained_Assertions.md) · [Expected and observed results](reference-0.3.3.json)
+**14 December 2026** · [Amendments](README.md) · [§14 Chained assertions](Chained_Assertions.md) · [0.3.3 results](reference-0.3.3.json) · [0.3.4.dev1 results](reference-0.3.4.dev1.json)
 
-**Four of eleven selected observations matched.** These examples deliberately concentrate on unsettled behavior. The ratio cannot estimate overall conformance. The [0.3.3 verification report](../../CONFORMANCE.md) measures a separate suite against the published specification and the reference profiles.
+**All eleven selected observations now match, up from four in 0.3.3.** The probes, expectations and case inventory are unchanged. This small set deliberately concentrates on unsettled behavior. It cannot establish full conformance or agreement between independent implementations. See the [verification report](../../CONFORMANCE.md) for the separate regression suites.
 
-The most consequential difference for an archive importer is D02. A writer can provide an ordinary record in the older quad format and get a derived disagreement based on an extension the writer never activated. Preserve the original format and require an explicit choice before interpreting these rules.
+## Changes in 0.3.4.dev1
 
-## Observations
+| Case | Observation after the fix | Additional checks |
+|---|---|---|
+| O56 and O57 | Prior connection and disconnection each capture at adoption. Both cite the builder's earlier act. | [Missing, superseded and tied evidence](../../conformance/test_option_gaps.py) |
+| O58 | The last selected conflict hands over to the directed address with a predecessor. The source option resolves. | [Changed carrier and retirement](../../conformance/test_option_gaps.py) |
+| D02 | The unversioned record retains 0.2.0 and contributes zero derived findings. | [Explicit activation, coequal origins, correction and replay](../../conformance/test_chain_formats.py) |
+| D03 | The derived review retains the exact proof and its generated detection. | [Stale evidence, changed routes, hand-over, agent visibility and restore](../../conformance/test_chain_review.py) |
+| D04 | Both before and after a heading-only issue the timer is 15 minutes short. | [Actual value reissue and historical headings](../../conformance/test_chain_units.py) |
+| D05 | Length versus time stays incomparable with no conversion suggestion. | [Missing and unknown units](../../conformance/test_chain_units.py) |
+
+O55, O59, D01 and D06 continue to match. The new reader records a detection with a typed review. Standalone import of a detection, a unified history for direct and carried work, and a general unit registry remain outside this implementation. An older wire archive without evidence of rule activation can fail [admission verification](../../conformance/NATIVE.md#rule-admission-and-replay).
+
+## Baseline observations on 0.3.3
 
 The option examples use [one project with ordered admissions](probe_options.py). The [chain examples](probe_chains.py) compare an oven timer with a recipe. The same reasoning applies to a door and its type detail. D01 and D03–D06 exercise the implementation's existing rule execution path. D02 tests whether the caller controls that choice.
 
@@ -24,7 +35,7 @@ The option examples use [one project with ordered admissions](probe_options.py).
 | D05 · Incompatible quantities | Gap | Length and time are incomparable. The reader also suggests normalization. The draft withholds this suggestion for incompatible quantities. |
 | D06 · Cyclic support | Match | Two link indices and a back edge support one finding with distance one. The loop creates no extra ground. |
 
-A match is limited to the observations in the JSON file. Negative variants, competing admissions, partial dates, participant visibility and archive replay for these histories need further fixtures. D03 tests the available family review path. The reference lacks the full §14 detection and review exchange. The probes use the reference API and cannot establish agreement between independent implementations.
+A match is limited to the observations in the JSON file. Negative variants, competing admissions, partial dates, participant visibility and archive replay for these histories need further fixtures. D03 tests the available family review path. The reference does not implement the full §14 detection and review exchange. The probes use the reference API and cannot establish agreement between independent implementations.
 
 ## Reproduce
 
@@ -37,7 +48,7 @@ PYTHONPATH=reference python3 -B specification/0.3.0-draft/compare.py
 
 The [static checker](check_derivation.py) reads C01 and the role table from the draft. It verified two sides, three hops, eight Assertion selectors, scope changes, all nine role combinations and paths up to 1,001 hops. A queue and a recursive SQLite query agreed on 200 seeded graphs in both input orders. Both begin with resolved inputs. This check cannot establish which temporal history is feasible.
 
-The [comparison runner](compare.py) prints JSON with expected and observed values. Exit 0 means all eleven matched. Exit 1 means at least one differed, as it does on 0.3.3. Exit 2 identifies an incomplete run detected by the runner. The saved results are evidence from one execution. They never select which differences to ignore.
+The [comparison runner](compare.py) prints JSON with expected and observed values. Exit 0 means all eleven matched, as on 0.3.4.dev1. Exit 1 means at least one differed, as it does on 0.3.3. Exit 2 identifies an incomplete run detected by the runner. The saved results are evidence from one execution. They never select which differences to ignore.
 
 ## Next independent test
 

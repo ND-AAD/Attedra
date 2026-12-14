@@ -30,7 +30,12 @@ def pack(obj):
     if isinstance(obj, (set, frozenset)):
         return ["set", sorted((pack(v) for v in obj), key=to_json_text)]
     if is_dataclass(obj):
-        return [type(obj).__name__, [pack(getattr(obj, f.name)) for f in fields(obj)]]
+        members = fields(obj)
+        # Preserve the exact historical representation when no extension
+        # needed a per-origin eligibility marker.
+        if members and members[-1].name in ("inert_origins", "opaque") and not getattr(obj, members[-1].name):
+            members = members[:-1]
+        return [type(obj).__name__, [pack(getattr(obj, f.name)) for f in members]]
     if isinstance(obj, (list, tuple)):
         return [type(obj).__name__, [pack(v) for v in obj]]
     if obj is None or type(obj) in (str, int, bool):

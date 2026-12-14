@@ -63,6 +63,21 @@ New typed directives preserve `@bindings` even when the assigned issuer already 
 
 For a directive, inspect `reviewed_basis(ref)` for the submitted evidence and `reviewed_differences(ref)` for `missing_origins` and `changed_base` at admission. A timestamp with an offset requires the host to pass its resolved integer `cutoff_tick`. Backfills admitted later belong to `drift`. A cited artifact in a new wire basis must identify its edition. The host verifies that identity. See the [exchange tests](test_wire_fidelity.py).
 
+## Rule admission and replay
+
+An unversioned `insert` takes a 0.2.0 quad. An ordinary property containing the older `@carry` extension remains data, including on correction, projection and restoration. Chain reports identify the excluded origin as unsupported. Existing typed `state` calls author native rules. Use the wire interface when importing someone else's record. The two explicit forms below are alternatives for a new, attributed rule.
+
+```python
+session.insert({"origin_format": "0.3.0", "record": quad_record}, at=3)
+session.insert(quad_record, at=3, origin_format="0.3.0")
+```
+
+The adapter accepts the same envelope or keyword. A fresh wire receipt binds its format. An archive uses the stored format and digest. Conflicting declarations or a cross-format retry at an occupied quad fail with `format_mismatch`. Use a new issuance for a new rule. A legacy projection that cannot preserve chain semantics returns `legacy_unrepresentable`.
+
+A 0.3.3 wire receipt could have assigned 0.3.0 solely from the shape of a value. When that receipt lacks the writer's format choice the new reader returns `admission_unverified`. Retain the original with its matching reader, inspect the original document and obtain an attributable issuance before rebuilding in a separate store. Editing the old receipt would destroy the evidence needed to verify its history. Ordinary 0.2.0 receipts and typed rule admissions retain their existing replay paths. See [origin tests](test_chain_formats.py).
+
+A typed [chain review](CHAINS.md#reviewing-a-derived-disagreement) stores the generated detection under `@x-detection`. Use `reviewed_basis` for its exact selectors and `exact` for the frozen comparison. Full native archive replay preserves that record. Standalone detection admission remains outside this profile.
+
 ## Native integrity checks
 
 ### Shared expectations

@@ -84,7 +84,7 @@ class CurrentWork(unittest.TestCase):
                 with patch.object(native, "_rows", wraps=native._rows) as rows:
                     self.assertEqual(expected, self.s.work(2, "directed", "P"))
                     rows.assert_called()
-        with patch.object(maintenance, "VERSION", 5):
+        with patch.object(maintenance, "VERSION", 6):
             with patch.object(native, "_rows", wraps=native._rows) as rows:
                 self.assertEqual(expected, self.s.work(2, "directed", "P"))
                 rows.assert_called()

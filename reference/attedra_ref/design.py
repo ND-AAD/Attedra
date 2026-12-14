@@ -50,6 +50,7 @@ class Event:
     op: str
     data: object
     after: Quad | None = None
+    opaque: bool = False
 
 
 @dataclass(frozen=True)
@@ -58,9 +59,22 @@ class Position:
     value: object
     origins: frozenset[Selector]
     at: int
+    # Equal literals can be supplied by both an old extension and a native
+    # rule. Preserve each origin until the feasible issue order is known.
+    inert_origins: frozenset[Selector] = frozenset()
 
     def meaning(self):
         return self.state, _typed(self.value)
+
+    def effect(self):
+        """A quoted extension cannot issue, capture or support a working rule."""
+        return self.meaning(), bool(self.inert_origins and not self.origins - self.inert_origins)
+
+
+def contains_carry(value):
+    if isinstance(value, dict):
+        return "@carry" in value or any(contains_carry(v) for v in value.values())
+    return isinstance(value, list) and any(contains_carry(v) for v in value)
 
 
 @dataclass(frozen=True)
@@ -103,7 +117,8 @@ def _collapse(positions):
     for pos in positions:
         previous = groups.get(pos.meaning())
         if previous:
-            pos = Position(pos.state, pos.value, pos.origins | previous.origins, max(pos.at, previous.at))
+            pos = replace(pos, origins=pos.origins | previous.origins, at=max(pos.at, previous.at),
+                          inert_origins=pos.inert_origins | previous.inert_origins)
         groups[pos.meaning()] = pos
     return tuple(sorted(groups.values(), key=lambda p: repr(p.meaning())))
 
@@ -111,6 +126,21 @@ def _collapse(positions):
 def _require(condition, code):
     if not condition:
         raise WriteError(code)
+
+
+class _ResolvedRows(dict):
+    """Selected positions plus the issuing documents' unit declarations.
+
+    A prior issue's heading is evidence for a surviving value. It must not
+    appear as an extra current position in field lookups or comparisons.
+    """
+
+    def __init__(self, rows, headers):
+        super().__init__(rows)
+        self.issuance_headers = headers
+
+    def copy(self):
+        return type(self)(self, self.issuance_headers.copy())
 
 
 class Design:
@@ -141,6 +171,7 @@ class Design:
             _require(not any(ref == unit.ref for units in self._bound_units.values()
                              for unit in units.values()), "occupied")
             return False
+        _require(old.opaque == event.opaque, "format_mismatch")
         same_data = (_typed(old.data) == _typed(event.data) if old.op == event.op == "state"
                      else old.data == event.data)
         if old.op == event.op == "correct":
@@ -371,8 +402,10 @@ class Design:
         _typed(normalized)
         return normalized
 
-    def state(self, ref, at, values, *, after=None):
-        return self._admit(Event(ref, at, "state", self._values(values), after))
+    def state(self, ref, at, values, *, after=None, origin_format="0.3.0"):
+        _require(origin_format in ("0.2.0", "0.3.0"), "format_mismatch")
+        opaque = origin_format == "0.2.0" and contains_carry(values)
+        return self._admit(Event(ref, at, "state", self._values(values), after, opaque))
 
     def _connection_state(self, ref, at, start, end, after=None):
         """Resolve the prior issued pair on this line, including inherited acts."""
@@ -478,7 +511,9 @@ class Design:
                 for k, v in e.data.items():
                     sel = Selector(e.ref, k)
                     if takes is None or sel in takes:
-                        yield Field(e.ref.item, e.ref.source, k), Position("stated", v, frozenset([sel]), e.at)
+                        origins = frozenset([sel])
+                        inert = origins if e.opaque and contains_carry(v) else frozenset()
+                        yield Field(e.ref.item, e.ref.source, k), Position("stated", v, origins, e.at, inert)
 
     def _maximal_positions(self, tied):
         """Within one field and tick, a known predecessor cannot be current."""
@@ -551,8 +586,70 @@ class Design:
         withdrawn = {e.data for e in self._through(at, "cancel")}
         return [e for e in self._through(at, "direct", "support") if e.ref not in withdrawn]
 
+    def _pair_evidence(self, decision, need, at):
+        """First proven pair state at or after adoption (§13.3, O56–O57).
+
+        A backfilled base act may already prove the state when the directive
+        takes effect. Never infer disconnection from absence, or retroactively
+        fulfill a duty from an act superseded before the directive.
+        """
+        pair = need.field.item, need.field.source
+        prior, tied, later = set(), set(), set()
+        matching = set()
+        for event in self._through(at, "connection"):
+            ref = event.ref
+            if ref.option is not None or event.data[:2] != pair:
+                continue
+            if event.data[2] == need.proposed.value:
+                matching.add(ref)
+            if self._precedes(ref, decision.ref):
+                prior.add(ref)
+            elif self._precedes(decision.ref, ref):
+                later.add(ref)
+            else:
+                tied.add(ref)
+
+        def boundary(refs, first=False):
+            """All feasible witnesses at the first or last effective instant."""
+            if not refs:
+                return set()
+            tick = (min if first else max)(self._account[r].at for r in refs)
+            same = {r for r in refs if self._account[r].at == tick}
+            return {r for r in same if not any(
+                self._precedes(s, r) if first else self._precedes(r, s) for s in same)}
+
+        # Any act unordered with adoption could be the last act before it.
+        prior = boundary(prior)
+        captures = (prior | tied) & matching
+        tied_matches = tied & matching
+
+        def uncaptured(until=None):
+            # A matching act forced before 'until' must precede an opposing
+            # state before adoption to avoid being the first witness itself.
+            # Unordered acts can still fall after 'until'.
+            forced = {r for r in tied_matches if until is None or self._precedes(r, until)}
+            misses = {r for r in (prior | tied) - matching
+                      if not any(self._precedes(r, hit) for hit in forced)}
+            return bool(misses) or not (prior or forced), misses
+
+        cancellations = {e.ref for e in self._through(at, "cancel") if e.data == decision.ref}
+        following = boundary((later & matching) | cancellations, first=True)
+        if not following and captures:
+            possible, misses = uncaptured()
+            if possible:
+                return "ambiguous", frozenset(Selector(r) for r in captures | misses)
+        first = {r for r in following if uncaptured(r)[0]
+                 or r in cancellations and not self._precedes(decision.ref, r)}
+        captures |= first & matching
+        cancellations &= first
+        state = ("ambiguous" if captures and cancellations else "captured" if captures
+                 else "withdrawn" if cancellations else "outstanding")
+        return state, frozenset(Selector(r) for r in captures | cancellations)
+
     def _evidence(self, decision, need, at):
         """The first qualifying issuance is terminal, even if later superseded."""
+        if need.field.edge:
+            return self._pair_evidence(decision, need, at)
         answers = [(e.at, "withdrawn", Selector(e.ref)) for e in self._through(at, "cancel")
                    if e.data == decision.ref]
         barrier = Field(need.field.item, need.field.source)
@@ -561,7 +658,7 @@ class Design:
             origin = next(iter(p.origins))
             if p.at < decision.at or p.at == decision.at and self._precedes(origin.ref, decision.ref):
                 continue
-            if f == need.field and p.meaning() == need.proposed.meaning():
+            if f == need.field and p.effect() == need.proposed.effect():
                 if restores:
                     removals = [o.ref for k, r in self._events_for(None, p.at) if k == barrier
                                 for o in r.origins if not self._precedes(o.ref, decision.ref)]
@@ -605,9 +702,18 @@ class Design:
         _require(e is not None and e.op == "direct" and e.at <= at, "unavailable_at_cutoff")
         source = self._lines[e.data.line].data["source"]
         stale = frozenset(e.data.basis) - self._current_elements(source, at) if source else frozenset()
-        return dict(standing=self._standing([e], at) if e in self._live(at) else "withdrawn",
-                    duties=[(n, *self._evidence(e, n, at)) for n in e.data.needs],
-                    basis=e.data.basis, stale=stale)
+        duties = [(n, *self._evidence(e, n, at)) for n in e.data.needs]
+        result = dict(standing=self._standing([e], at) if e in self._live(at) else "withdrawn",
+                      duties=duties, basis=e.data.basis, stale=stale)
+        for n, state, evidence in duties:
+            if n.field.edge and state in ("captured", "ambiguous"):
+                # Preserve distinct witnesses even when their capture dates agree.
+                result.setdefault("pair_captures", {})[n.expectation] = tuple(
+                    dict(directive_at=e.at, at=max(e.at, act.at), issued_at=act.at,
+                         issuer=act.ref.source, evidence=Selector(act.ref))
+                    for act in (self._account[s.ref] for s in sorted(evidence, key=repr))
+                    if act.op == "connection" and act.data[2] == n.proposed.value)
+        return result
 
     def standing(self, name, at):
         d = self._line(name, at)
@@ -646,8 +752,9 @@ class Design:
                 _require(state != "ambiguous", "unordered_control")
                 if state == "outstanding":
                     p = n.proposed
-                    rows[n.field].append(Position(p.state, p.value,
-                        p.origins | {Selector(e.ref)}, e.at))
+                    origins = p.origins | {Selector(e.ref)}
+                    inert = origins if p.inert_origins == p.origins else p.inert_origins
+                    rows[n.field].append(replace(p, origins=origins, at=e.at, inert_origins=inert))
         # Preserve each directive until _compose has applied its own
         # restoration exception. Only then merge equal surviving candidates.
         return rows
@@ -742,7 +849,31 @@ class Design:
                     restrict[option] = {f: ps for f, ps in self._local(option, at).items() if f in own}
                 else:
                     restrict[option] = {f: _collapse(ps) for f, ps in own.items()}
-        return deepcopy(self._compose(at, lines, projections, restrict))
+        rows = self._compose(at, lines, projections, restrict)
+        if any(f.item == f.source and f.prop == "duration_unit" for f in rows):
+            rows = _ResolvedRows(rows, self._issuance_headers(rows, at))
+        return deepcopy(rows)
+
+    def _issuance_headers(self, rows, at):
+        """Resolve only exact base headings in this corrected, visible account."""
+        issued = {(o.ref.source, o.ref.context) for positions in rows.values()
+                  for p in positions if p.state == "stated" for o in p.origins if o.prop}
+        withdrawn = {e.data for e in self._through(at, "withdraw")
+                     if e.ref.option is None and e.data.prop == "duration_unit"
+                     and e.data.ref in self._account and not self._precedes(e.ref, e.data.ref)}
+        headers = {}
+        for source, context in issued:
+            ref = Quad(source, context, source, None)
+            e = self._account.get(ref)
+            selector = Selector(ref, "duration_unit")
+            if (e is None or e.op != "state" or e.at > at or selector in withdrawn
+                    or selector.prop not in (e.data or {})):
+                continue
+            origins = {selector}
+            if ref in self._corrections:
+                origins.add(Selector(self._corrections[ref].ref))
+            headers[source, context] = Position("stated", e.data[selector.prop], frozenset(origins), e.at)
+        return headers
 
     def difference(self, line, at, by=None):
         """Compute the decision against issued base. 'by' maps a proposed field to its issuer."""
@@ -781,7 +912,7 @@ class Design:
             _require(len(before) <= 1, "ambiguous_difference")
             if not before and (p.state == "withdrawn" or (f.edge and not p.value)):
                 continue
-            same = before and before[0].meaning() == p.meaning()
+            same = before and before[0].effect() == p.effect()
             if p.state == "removed":
                 same = same and not any(k.prop and (k.item, k.source) == (dest.item, dest.source)
                                         and any(self._precedes(r.ref, x.ref)
@@ -856,7 +987,7 @@ class Design:
             # Only a live outstanding duty can be shared. Each directive still
             # checks freshness against its own effective time on every read.
             shared = {n.expectation for e in self._live(at) for n in e.data.needs
-                      if n.field == f and n.proposed.meaning() == p.meaning()
+                      if n.field == f and n.proposed.effect() == p.effect()
                       and p.state in ("stated", "removed") and self._evidence(e, n, at)[0] == "outstanding"}
             if expectations is not None and f in expectations:
                 unit = expectations[f]
@@ -1350,17 +1481,40 @@ class Design:
             result.pop("review_ties", None)
         return result
 
-    def review(self, ref, at, project, family, *, mode="base", option=None):
-        """Save the exact local story and positions seen. Matching text cannot inherit a review."""
+    def review(self, ref, at, project, family, *, mode="base", option=None,
+               derived=None, expected_basis=None):
+        """Review local work. A direct family wins by default when both accounts match.
+
+        For a carried family, pass the complete findings seen as expected_basis
+        to reject a replay against a changed proof. The stored proof is always
+        reconstructed here from the admitted evidence.
+        """
+        from .native_codec import digest
+
         _require(ref.option == self.work_address(project, mode, option), "invalid_address")
+        _require(derived is None or type(derived) is bool, "invalid_target")
+        _require(isinstance(family, (list, tuple)) and len(family) == 4
+                 and all(isinstance(name, str) for name in family), "invalid_target")
+        family = tuple(family)
         address = self._address(project, mode, option)
+        if expected_basis is not None:
+            _require(derived is not False, "invalid_target")
+            derived = True
         if ref in self._events:
             old = self._events[ref]
             _require(old.op == "review" and old.at == at and old.data["project"] == project
-                     and old.data["family"] == family and old.data["address"] == address, "occupied")
+                     and old.data["family"] == family and old.data["address"] == address
+                     and (derived is None or derived == ("detection" in old.data))
+                     and (expected_basis is None or digest(expected_basis) == digest(old.data["basis"])),
+                     "occupied")
             return ref
         result = self.work(at, mode, project, option)
-        _require(address in result["addresses"].get(family, ()), "invalid_target")
+        if derived or address not in result["addresses"].get(family, ()):
+            from .chain_history import review_basis
+
+            _require(derived is not False, "invalid_target")
+            saved = review_basis(self, project, at, address, family, expected_basis)
+            return self._add(Event(ref, at, "review", saved))
         from .design_history import listed
         start = next(p["begin"]["at"] for p in self._periods[project]
                      if p["address"] == address and p["kind"] == "conflict" and p["unit"] == family

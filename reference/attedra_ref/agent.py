@@ -376,7 +376,8 @@ class CoordinationAgent:
                 if p["address"] == address or (p["kind"] not in ("chain", "chain_clearing")
                                                and p["address"] in owners):
                     periods.append(p)
-                elif p["kind"] == "chain" and p["end"] is None and p["address"] in lower:
+                elif (p["kind"] == "chain" and p["end"] is None and "superseded" not in p
+                      and p["address"] in lower):
                     # Follow the same material endpoint rule used to assign
                     # ownership. A second route alone cannot hide the owner.
                     if current is None:
@@ -393,6 +394,9 @@ class CoordinationAgent:
                         periods.append(p)
             reviews = [d.exact(ref) for key, values in direct["reviews"].items()
                        if family is None or key == family for ref in values]
+            reviews.extend(d.exact(ref) for p in periods
+                           if p["kind"] == "chain" and p["end"] is None and "superseded" not in p
+                           for ref in p.get("reviews", ()))
         conflicts = d.requirement_conflicts(t, self.project)
         lines = self._lines
         if finding is not None:
@@ -401,7 +405,7 @@ class CoordinationAgent:
             lines = {row["option"] for row in decisions} & self._lines.keys()
         data = dict(decisions=decisions, requests=requests, stories=stories, periods=periods, reviews=reviews,
                     requirement_conflicts=conflicts, options={n: d.standing(n, t) for n in lines})
-        return data, [frame], True, [] if stories else ["no_recorded_story_supplied"]
+        return data, [frame], True, [] if stories or reviews else ["no_recorded_story_supplied"]
 
     def _compare(self, left, right, mode, assumptions):
         from .chains import compare_chains
