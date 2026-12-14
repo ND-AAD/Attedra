@@ -22,6 +22,113 @@ def _matching(agent, text, names):
     return sorted(name for name in names if matches(name))
 
 
+def _unresolved_subject(agent, text, items):
+    """Check every explicit subject, including lists such as 'doors 101 and 999'."""
+    known = {_normalized(s) for name in items for s in (name, agent._label(name))}
+    numbers = r"\d+[a-z]*\b"
+    for kind, group in re.findall(rf"\b(door|room)s? ({numbers}(?: (?:(?:and|or) )?{numbers})*)", text):
+        if any(f"{kind} {n}" not in known for n in re.findall(numbers, group)):
+            return True
+    return any(f"detail {letter}" not in known
+               for group in re.findall(r"\bdetails? ([a-z]\b(?: (?:and|or) [a-z]\b)*)", text)
+               for letter in re.findall(r"\b[a-z]\b", group))
+
+
+def _properties(agent, text, items, matched):
+    """Prefer the longest named property at each position. Keep separate requests."""
+    terms = {}
+    for name in matched:
+        for spelling in (name, agent._label(name)):
+            term = _normalized(spelling)
+            if term:
+                terms.setdefault(term, set()).add(name)
+    if "acoustic_seal" in agent._props:
+        for alias in ("acoustic", "acoustics", "seal", "seals"):
+            terms.setdefault(alias, {"acoustic_seal"})
+    # A subject such as Room 9 or Detail A may start with a property name.
+    for name in items:
+        for spelling in (name, agent._label(name)):
+            term = _normalized(spelling)
+            if term:
+                terms[term] = set()
+    selected = set()
+    if terms:
+        pattern = "|".join(map(re.escape, sorted(terms, key=len, reverse=True)))
+        for match in re.finditer(r"\b(?:" + pattern + r")\b", text):
+            names = terms[match.group()]
+            if len(names) > 1:
+                return None
+            selected.update(names)
+    return sorted(selected)
+
+
+def _unknown_property(agent, question, items, matched, properties):
+    """Preserve list separators that normalization erases, including an Oxford comma."""
+    parts = re.split(r",\s*(?:(?:and|or)\b)?|\b(?:and|or)\b", question, flags=re.I)
+    for phrase in parts:
+        part = _normalized(phrase)
+        # A subject in "finish and lumens at Door 102" cannot account for "lumens".
+        if part and ((len(parts) > 1 and properties) or
+                     re.search(r"\b(?:over|involves?|involving|concerning)\b", part)):
+            if not _properties(agent, part, items, matched):
+                return True
+    return False
+
+
+def _property_reports(engine, items, properties, gaps=False):
+    """Combine disjoint output properties without adding overlapping item totals."""
+    from .chains import _envelope, _finish, _unique
+
+    query = engine.chain_gaps if gaps else engine.chain_report
+    if len(properties) < 2:
+        return query(items=items or None, property=properties[0] if properties else None)
+    reports = {p: query(items=items or None, property=p) for p in properties}
+    frame = reports[properties[0]]["frame"]
+    ensure(all(r["frame"] == frame for r in reports.values()), "unavailable")
+    combined = _envelope(frame)
+    for key in ("findings", "comparisons", "sides", "gaps", "ambiguous", "limitations", "absent", "excluded"):
+        combined[key] = _unique(row for r in reports.values() for row in r[key])
+    combined["coverage"] = dict(comparisons=len(combined["comparisons"]),
+                                by_property={p: r["coverage"] for p, r in reports.items()})
+    result = _finish(combined)
+    if not all(r["complete"] for r in reports.values()):
+        result["complete"] = False
+        result["coverage"]["evaluation"] = "incomplete"
+    return result
+
+
+def _scoped_answer(agent, intent, text, report, items, properties, warnings=()):
+    """Keep evidence coverage distinct from successful execution of the read."""
+    frame = report["frame"]
+    count = len(report["comparisons"])
+    excluded = len(report["excluded"])
+    absent = len(report["absent"])
+    gaps = len(report["gaps"])
+    unresolved = report["coverage"]["unresolved"]
+    labels = ", ".join(agent._label(x) for x in items) or "all subjects in scope"
+    fields = ", ".join(p.replace("_", " ") for p in properties) or "all properties"
+    heading = (f"{frame['design']['mode'].capitalize()} at tick {frame['cutoff']} · "
+               f"{frame['perspective']} · {labels} · {fields} · {count} "
+               f"{'comparison' if count == 1 else 'comparisons'} · {excluded} excluded · "
+               f"{absent} absent · {gaps} gaps · {unresolved} unresolved. ")
+    reply = _response(agent, intent, heading + text, report, [frame], warnings)
+    missing = []
+    if intent == "report":
+        compared = {row["property"] for row in report["comparisons"]}
+        missing = [p for p in properties if p not in compared]
+        if not count or missing:
+            reply["complete"] = False
+            reply["warnings"].append("no_comparable_evidence")
+            where = " for " + ", ".join(p.replace("_", " ") for p in missing) if missing else ""
+            reply["answer"] += f" No comparable pair was established{where}. Agreement is unverified."
+    reply["question_scope"] = dict(items=items, properties=properties, comparisons=count,
+                                   excluded=excluded, absent=absent, gaps=gaps,
+                                   unresolved=unresolved, uncompared=missing)
+    if frame["perspective"] != "record":
+        reply["warnings"].append("participant_coverage")
+    return reply
+
+
 def _options(agent, text):
     """Resolve complete names in question order, preserving ambiguous aliases."""
     aliases = {}
@@ -291,10 +398,14 @@ def answer(agent, question):
     words = set(q.split())
     if words & {"email", "send", "publish", "approve", "delete", "execute", "certify", "transmit"}:
         raise WriteError("unsupported")
+    items = _matching(agent, q, agent._items)
+    property_names = _matching(agent, q, agent._props)
+    if _unresolved_subject(agent, q, items):
+        return _response(agent, "clarify", "I could not identify every subject. Please check the names.",
+                         dict(items=items, complete=False), [], ["unresolved_subject"])
     if "architect" in words and words & {"know", "knew", "seen", "receive", "received", "aware", "see"}:
         ensure(agent._perspective == "record", "unsupported")
         return _audience(agent)
-    items = _matching(agent, q, agent._items)
     lines, ambiguous = _options(agent, q)
     if ambiguous or len(lines) > 2 or len(items) > 1:
         return _response(agent, "clarify", "Please select one subject or a pair of options.",
@@ -309,9 +420,6 @@ def answer(agent, question):
             return _recommend(agent, [])
         return _response(agent, "clarify", "Select an option available at this cutoff.",
                          dict(options=list(agent._lines), complete=False), [])
-    if not items and re.search(r"\b(door|room) \d+\b|\bdetail [a-z]\b", q):
-        return _response(agent, "clarify", "This subject could not be identified in the authorized vocabulary.",
-                         {"complete": False}, [])
     if words & {"approved", "outstanding", "capture", "captured", "released", "directives", "requests",
                 "remaining", "work", "pending", "duties", "obligations"}:
         return _approval(agent, items, lines)
@@ -328,17 +436,30 @@ def answer(agent, question):
     if "revise" in words:
         words.add("change")
         q += " change"
-    if items and words & {"change", "impact", "affected", "affect", "reach", "uses", "share",
-                          "simulate", "draft", "flip", "depends"}:
+    conflicts = {"report", "conflicts", "conflict", "disagreements", "disagreement", "findings",
+                 "issues", "compare", "summary"}
+    if items and (words & {"change", "simulate", "draft", "flip"} or
+                  not words & conflicts and words & {"impact", "affected", "affect", "reach", "uses", "share", "depends"}):
         return _impact(agent, items[0], q)
+    properties = _properties(agent, q, items, property_names)
+    if properties is None:
+        return _response(agent, "clarify", "More than one property matches that name. Please use a property ID.",
+                         dict(items=items, properties=property_names, complete=False), [])
+    if len(words & {"base", "governing", "directed"}) > 1:
+        return _response(agent, "clarify", "Select one design frame for the report.",
+                         dict(items=items, properties=properties, complete=False), [])
+    if _unknown_property(agent, question, items, property_names, properties):
+        return _response(agent, "clarify", "I could not identify every requested property. "
+                         "Please use the property names.",
+                         dict(items=items, properties=properties, complete=False), [],
+                         ["unresolved_property"])
     mode = "directed" if "directed" in words else "governing" if "governing" in words else "base"
     frame = agent._frames[mode]
     engine = agent._read(frame)
-    property_names = _matching(agent, q, agent._props)
-    prop = property_names[0] if len(property_names) == 1 else None
-    if "acoustic_seal" in agent._props and words & {"acoustic", "acoustics", "seals", "seal"}:
-        prop = "acoustic_seal"
-    if items and prop and words & {"which", "where", "what", "use", "used", "points", "linked"}:
+    prop = properties[0] if len(properties) == 1 else None
+    trace = None
+    if (items and prop and not words & (conflicts | {"gaps", "missing"})
+            and words & {"which", "where", "what", "use", "used", "points", "linked"}):
         trace = engine.chain_trace(items[0], prop)
         if trace["sides"] and not trace["findings"] and not trace["ambiguous"]:
             values = []
@@ -346,23 +467,22 @@ def answer(agent, question):
                 reference = side["end"]
                 values.append(f"{_value(agent, side['value'])} [{reference['source']} · {reference['context']}]")
             text = f"{agent._label(items[0])} · {prop.replace('_', ' ')} — " + ", ".join(values) + "."
-            return _response(agent, "trace", text, trace, [trace["frame"]])
-    if not (items or prop or words & {"report", "conflicts", "conflict", "disagreements", "findings",
-                                    "issues", "gaps", "missing", "compare", "summary", "directed", "governing"}):
+            return _scoped_answer(agent, "trace", text, trace, items, properties)
+    if not (items or properties or words & (conflicts | {"gaps", "missing", "directed", "governing"})):
         return _response(agent, "clarify", "Ask for a conflict report, an item trace, an option comparison, "
                          "a change to a shared detail or outstanding decisions.", {"complete": False}, [])
-    filters = dict(items=items or None, property=prop)
     if words & {"gaps", "missing"}:
-        report = engine.chain_gaps(**filters)
+        report = _property_reports(engine, items, properties, gaps=True)
         missing = [g.get("input", g) for g in report["gaps"]]
         text = "Inspect " + ", ".join(_place(agent, g) for g in missing) + "." if missing else (
             "No gap was established by this query.")
-        return _response(agent, "gaps", text, report, [report["frame"]])
-    report = engine.chain_trace(items[0], prop) if items and prop else engine.chain_report(**filters)
+        return _scoped_answer(agent, "gaps", text, report, items, properties)
+    report = (trace or engine.chain_trace(items[0], prop)) if items and prop else _property_reports(
+        engine, items, properties)
     findings = report["findings"]
     summary = " ".join(_finding(agent, row) for row in findings[:10])
     warnings = []
-    if not findings and report["complete"] and not report["ambiguous"] and not report["gaps"]:
+    if not findings and report["comparisons"] and report["complete"] and not report["ambiguous"] and not report["gaps"]:
         summary = "No disagreement found among the recorded statements in this frame."
     elif not findings:
         summary = "The available evidence is inconclusive."
@@ -371,5 +491,6 @@ def answer(agent, question):
         warnings.append("summary_only")
     if mode == "directed":
         summary += " This view includes projected requirements. Check issued evidence for capture."
-    heading = f"{mode.capitalize()} at tick {agent.at} · {len(findings)} disagreement(s). "
-    return _response(agent, "report", heading + summary, report, [report["frame"]], warnings)
+    total = f"{len(findings)} {'disagreement' if len(findings) == 1 else 'disagreements'}."
+    return _scoped_answer(agent, "report", total + " " + summary,
+                          report, items, properties, warnings)

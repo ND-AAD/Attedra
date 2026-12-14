@@ -2,7 +2,7 @@
 
 This is the native reference implementation behind [the option cases](OPTIONS.md). Keep a separate, empty schema for each independent project account. A source library, the projects that read it and the directives they share belong in the same account if they are to be checked together. The application owns identity, issuance, distribution and authority. A project label alone is insufficient for access control.
 
-See [persistent dependencies and resumable history](MAINTENANCE.md) for the 0.3.0 write path, supported edits, index rebuilds, cold checks and rollback. For independent replay use `NativeSession(conn, incremental=False)`. In both modes `audit()` takes a shared lock while checking the complete account.
+See [persistent dependencies and resumable history](MAINTENANCE.md) for the current write path, supported edits, index rebuilds, cold checks and rollback. For independent replay use `NativeSession(conn, incremental=False)`. In both modes `audit()` takes a shared lock while checking the complete account.
 
 ## One complete write and two different reads
 
@@ -48,6 +48,16 @@ Run from the repository root with `PYTHONPATH=reference:.`. For a persistent eva
 6. Use `plan_removal(quad)` before `confirm_removal(plan)`. An eligible plan belongs to its issuing session and physical row. Confirm once or call `cancel_removal(plan)`. A stale attempt consumes the plan. Recreating an identical state requires another plan. The narrow physical removal path permits an unreferenced final state only if recomputation, including historical suppression, is unchanged. Prefix dependencies, controls and stale plans are protected. Use withdrawal or correction for ordinary changes. Keep the application approval ledger and any external dependencies under the same retention policy.
 
 ## Native integrity checks
+
+### Shared expectations
+
+A typed directive that shares an outstanding wire expectation uses its exact base selector. Wire admission checks the adopting option's project, the effective tick after corrections, the property, the value and the continuing outstanding status. Two projects may support the same expectation. Withdrawing one project's directive leaves the other's support intact ([case O51](../Design_Options.md)).
+
+The first directive must account for the entire target row. If it requires both a seal and a finish and a second directive reuses only the seal, the second directive names the seal property in both `@targets` and `@requires`. A whole-row target would overstate its support. Each property can be released independently.
+
+For earlier mixed accounts, `record` retains the original receipt and any generated alias it named. Use the selector returned by `exact` or `outstanding` for new links. Previously issued aliases remain usable for support and release. The [identity regressions](test_duty_identity.py) include both orders of admission, historical reads and archive replay.
+
+### Validation
 
 Typed and wire writes check exact property selectors. A corrected value must resolve its citations and register the Items it introduces. An ordinary citation cannot create a Connection. Wire disconnect and reconnect acts require the appropriate prior state. Registration compares member sets, preserving order in other arrays.
 

@@ -12,8 +12,8 @@ from . import chain_history, dependencies, design_history
 from .design import Quad
 from .native_codec import pack, unpack
 
-# Discard earlier periods that omitted order evidence on a different subject.
-VERSION = 4
+# Earlier periods can differ in whole-issue order and ownership after adoption.
+VERSION = 5
 LIMIT = 8
 KINDS = ("direct", "chains")
 

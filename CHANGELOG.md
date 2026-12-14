@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2 · 14 December 2026
+
+- Apply same-tick issue order across subjects and options. Keep a withdrawal tied to its original statement. Reject contradictory issue order before recording a change.
+- Hand over an adopted chain conflict once. Keep reviews attached to their original evidence and let sub-options inherit matching work.
+- Preserve one expectation identity across typed and wire directives. Share only the required properties, respect corrected effective dates and keep each project's support independent. Earlier receipts and aliases remain readable.
+- Resolve a registered preview at the requested cutoff and keep the registration in the chain report. Earlier answers use its canonical members.
+- Report the full set of requested properties, comparison counts and exclusions. Ask for clarification when part of a list cannot be identified. Distinguish a value lookup from evidence of agreement.
+- Use [checkpoint version 5](conformance/MAINTENANCE.md#verification-failure-and-rollback) for native histories. Preserve original accounts for comparison and rollback.
+
 ## 0.3.1 · 14 December 2026
 
 - Reopen affected work when a correction or withdrawal changes who qualifies to fulfill it. Protect supporting criteria in removal plans even when a submission gives the wrong value.

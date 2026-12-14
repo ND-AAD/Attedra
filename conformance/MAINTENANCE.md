@@ -35,9 +35,11 @@ assert not any(s.audit().values())
 
 A sparse load checks included receipts and anchors at the current head. Only full replay verifies every intervening hash. A missing index entry or detected invalid cache disables reuse. A missing project cache requires that project's sweep. The audit independently reloads every admission, regenerates reverse keys, checks available cache heads and compares the latest histories with full reconstruction using SQL traversal for chains. The engines share interpretation and resolution logic. The digest is an integrity check, with no authentication or defense against a privileged writer. Restrict direct SQL changes to a controlled recovery procedure.
 
-Attedra 0.3.0 uses checkpoint version 4. Earlier versions could preserve incorrect evidence for unordered issues, including ties across different subjects in one communication. Preserve the original database, application ledger, matching reader and verified archive. Prefer restoring into a fresh 0.3.0 schema. For a physical copy of dev2 or dev3, run `NativeSession(conn).rebuild_indexes()` and check `audit()` on the copy before switching. The source remains the fallback. Run the host ledger installation separately as described in the [agent guide](AGENT.md).
+Attedra 0.3.2 uses checkpoint version 5. A version 4 checkpoint may contain a different issue order or two owners for the same chain conflict. The writer discards even correctly checksummed older checkpoints and performs a full evaluation. The [upgrade regression](test_indexing.py) exercises this path.
 
-Fresh native schemas include [maintenance.sql](../reference/maintenance.sql). For an independent dev1 copy that lacks the acceleration columns, install the following in a transaction before any 0.3.0 reads.
+Keep the original database, application ledger, matching reader and verified archive. On a separate copy of a 0.3.0 or 0.3.1 database, run `NativeSession(conn).rebuild_indexes()` and verify that `audit()` returns no differences or unverified entries. Compare exact duty selectors and the ownership and dates of open periods at the same cutoffs. A conflicting recorded history can still prevent verification. Reconcile it against the original evidence before switching readers. Run the host ledger installation separately as described in the [agent guide](AGENT.md).
+
+Fresh native schemas include [maintenance.sql](../reference/maintenance.sql). For an independent 0.3.0.dev1 copy that lacks the acceleration columns, install the following in a transaction before using this reader.
 
 ```python
 from pathlib import Path

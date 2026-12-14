@@ -50,20 +50,24 @@ def item(name):
     return {"@ref": "item", "id": name}
 
 
-def _target(need):
+def _target(need, design=None):
+    # Numbered units point to the directive that first created them. A wire
+    # expectation is a real base assertion and never a Design event.
+    if design is not None and need.expectation.ref not in design._events:
+        return need.expectation.ref
     field = need.field
     return Quad(
         field.item, PREFIX + "expect/" + digest(need.expectation), field.source, None
     )
 
 
-def _record(e, design):
+def _record(e, design, *, rows=None, legacy_targets=False):
     """Public values for typed calls. A missing design reproduces old dev1 receipts."""
     op, data = e.op, e.data
     if op == "state":
         return data
     if op == "direct":
-        targets, required = [], []
+        targets, required = {}, []
         basis = set(data.basis)
         for n in data.needs:
             origins = sorted(n.proposed.origins, key=repr)
@@ -73,8 +77,8 @@ def _record(e, design):
                 if len(origins) > 1:
                     origin = [as_ref(s) for s in origins]
             if n.proposed.state in ("stated", "removed") and not n.field.edge:
-                q = _target(n)
-                targets.append(as_ref(Selector(q)))
+                q = _target(n, None if legacy_targets else design)
+                targets.setdefault(q, []).append(n.field.prop)
                 required.append(
                     {"from": origin, "expectation": as_ref(Selector(q, n.field.prop))}
                 )
@@ -94,11 +98,20 @@ def _record(e, design):
                     target = withdrawal_target(design, n.field, e.at)
                     act = {"kind": "withdraw", "target": as_ref(target)}
                 required.append({"from": origin, "act": act})
+        # A second directive may share just one property of a larger row.
+        # A whole-row support would also claim the unrelated properties.
+        supports = []
+        for q, props in targets.items():
+            value = rows[q][1] if rows is not None and q in rows else None
+            if value is not None and set(props) != set(value):
+                supports.extend(as_ref(Selector(q, prop)) for prop in props)
+            else:
+                supports.append(as_ref(Selector(q)))
         result = {
             "@action": "direct_option",
             "@option": item(data.line),
             "@project": item(data.project),
-            "@targets": targets,
+            "@targets": supports,
             "@requires": required,
             "@basis": [as_ref(b) for b in sorted(basis, key=repr)],
             "@frame": {
@@ -192,7 +205,15 @@ class Account:
             require(
                 support in self.rows
                 and record.get("@action") == "direct_option"
-                and any(adapter.quad(r) == support for r in record["@targets"]),
+                and any(
+                    adapter.quad(r) == support
+                    and (
+                        "property" not in reference
+                        or "property" not in r
+                        or r["property"] == reference["property"]
+                    )
+                    for r in record["@targets"]
+                ),
                 "unresolved_selector",
             )
             target = support
@@ -291,7 +312,14 @@ class Account:
             if op == "declare_set":
                 self.projects.add(body["@project"]["id"])
         else:
-            result = getattr(self.design, op)(*args, **kwargs)
+            if op == "direct" and raw is not UNSET:
+                # Reconstruct generated units from already verified admissions.
+                # The submitted call and its receipt keep their public selectors.
+                result = self.design.direct(
+                    *args, **kwargs, _resolved_units=self.resolved_units
+                )
+            else:
+                result = getattr(self.design, op)(*args, **kwargs)
             if previous or ref not in self.design._events:
                 # Canonical registration may return an existing address (or
                 # base) without writing. Such a call cannot own an admission.
@@ -309,7 +337,11 @@ class Account:
                 and "scope" not in stored[1]["@frame"]
             )
             body = (
-                _record(event, None if old_projection else self.design)
+                _record(
+                    event,
+                    None if old_projection else self.design,
+                    rows=None if old_projection else self.rows,
+                )
                 if raw is UNSET
                 else raw
             )
@@ -320,15 +352,29 @@ class Account:
                 if event.data[2]:
                     self.pairs.add(event.data[:2])
             if op == "direct" and raw is UNSET:
-                for n in event.data.needs:
+                # Through 0.3.1 a typed directive could publish an extra alias
+                # for an explicit wire expectation. Reproduce that exact body
+                # only during replay. The full receipt digest is checked below.
+                if stored is not None and not old_projection and body != stored[1]:
+                    # 0.3.2.dev1 kept the correct identity but always listed
+                    # the whole row, even for support of a single property.
+                    body = _record(event, self.design)
+                    if body != stored[1]:
+                        body = _record(event, self.design, legacy_targets=True)
+                for n, entry in zip(event.data.needs, body["@requires"], strict=True):
                     if n.proposed.state in ("stated", "removed") and not n.field.edge:
-                        q = _target(n)
+                        q = adapter.quad(entry["expectation"])
+                        if q == n.expectation.ref:
+                            continue  # Reuse the exact submitted row, including other properties.
                         val = {n.field.prop: n.proposed.value} if n.field.prop else None
                         # The design model's numbered units stay stable in old
                         # receipts and periods. Resolve the public selector in
                         # either direction, also after cold replay.
                         unit = Selector(q, n.field.prop)
-                        self.published_units[n.expectation] = unit
+                        if n.expectation.ref in self.design._events:
+                            self.published_units[n.expectation] = unit
+                        # Accept an old alias for explicit support or release,
+                        # without replacing the historical public identity.
                         self.resolved_units[unit] = n.expectation
                         if q not in self.rows:
                             rule = (

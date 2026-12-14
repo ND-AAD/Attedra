@@ -1,4 +1,4 @@
-# Chained assertions in the 0.3.0 reference implementation
+# Chained assertions in the reference implementation
 
 The evaluator answers a coordination question. Which independent statements meet at this Item and property, what do they imply there, and exactly which submitted records connect them? It reads a resolved design. No derivation changes the underlying statements or qualifies as a response to a request.
 
@@ -89,11 +89,17 @@ The queue processes each newly reached state once while retaining every valid in
 
 An unresolved whole-issue order leaves the period unsettled. A passing maximum cannot establish that a lost minimum was satisfied. A withdrawn endpoint and the loss of the route to it have different causes. Inspect the period evidence for the specific act. An identical reissue updates its exact trace without creating a new detection. A malformed forward reference limits comparisons at potential receivers and dependent places, including reachable places in another scope.
 
+### Ownership through adoption
+
+An option can introduce a conflict that belongs to the directed design once it is adopted. When the conflicting carriers match, the earlier period ends as `handed_over`. A receiving period created at the same tick records the earlier address and beginning in `related`. The same test applies at capture by a base issue. A sub-option taking the disputed carrier inherits matching work from its source. When adoption of the final element resolves the source option, its matching story can still end as `handed_over` with a link from the new directed story. An identical value from different evidence cannot transfer an old review. See the [handover and restore checks](test_chain_handover.py).
+
 ## Independent order check
 
 The [order test](test_issue_order.py) enumerates permissible whole-issue sequences without calling the Attedra resolver for its expected answers. It updates sparse fields, follows the selected detail and compares the resulting seal values. Both evaluators must agree with the expected possible findings and exact supporting selectors. An order on one subject constrains the rest of that issue even if the first subject already has a unique visible value. An exact withdrawal remains tied to its original issue during this comparison.
 
-This finite test exercises one schedule with a door and two possible details. It does not establish a bound for arbitrary graphs or corrections.
+The [direct and joint order checks](test_whole_issue.py) use the same 164 schedules. A whole issue is identified by effective tick, source and context. Subject and option still identify distinct assertions within it. Order can propagate through a visible intermediate issue. A contradictory cycle of issues raises `inconsistent_order` atomically. When a statement is withdrawn, its original issue still determines which positions were possible.
+
+This finite study uses a door and two possible details. It does not establish a bound for arbitrary graphs or corrections.
 
 ## Cost model
 

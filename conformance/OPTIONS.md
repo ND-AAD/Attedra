@@ -2,6 +2,10 @@
 
 The [0.2.0 specification](../Design_Options.md) is the contract. Use this page to trace a decision from the evidence reviewed to the obligations it creates and the base issues that eventually meet them. The coverage table maps each of the 54 acceptance cases to executable checks and identifies where storage or chain evaluation is necessary.
 
+## Registered previews
+
+For a nonempty selection, pass the quad returned by `register` as `members` in a preview. Registering an empty selection returns `None`, the base address. The registration must exist in the requested project by the read cutoff. The chain report returns sorted members and the original selector in `frame.design.registration`. Historical request lookup uses those members from the earliest applicable tick. A name registered at tick 3 can identify a preview that already answered a request at tick 2. Reading through that name before tick 3 fails with `unavailable_at_cutoff`. See [the preview tests](test_preview_frames.py).
+
 ## Door 105 from proposal to capture
 
 Run the example from the repository root with `PYTHONPATH=reference python3`. The numbers are ordered event ticks in this example. Contexts and source identities have already been resolved.
@@ -50,7 +54,7 @@ bash scripts/run_conformance.sh
 | [Addressed work](../reference/attedra_ref/design_history.py) | Build one period per local unit. Work lists inherit matching lower records with their reviews. `transition_check` replays the inventory and checks the membership and evidence dates of maintained periods. |
 | [Native session](../reference/attedra_ref/native.py) | Use a separate database initialized with [quad_schema.sql](../reference/quad_schema.sql). Public decision calls are replayed from recorded admissions. `recorded_history` reads the stored revision, `history` reconstructs it and `audit` checks the revision sequence and current result. |
 | [Archive](../reference/attedra_ref/native_archive.py) | Preserve the matching 0.1.0 store and reader. Test a copy, verify a trusted archive in a fresh destination and retain later native admissions separately if reverting. |
-| [Chain history](../reference/attedra_ref/chain_history.py) | Use the 0.3.0 evaluator for effects across documents. These checks are marked separately below. |
+| [Chain history](../reference/attedra_ref/chain_history.py) | Use the chain evaluator for effects across documents. These checks are marked separately below. |
 
 ## Reading the evidence
 

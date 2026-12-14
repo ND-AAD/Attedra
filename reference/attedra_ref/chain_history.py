@@ -4,7 +4,7 @@ from collections import defaultdict
 from copy import deepcopy
 
 from .chains import ChainEngine, _identity, _key, _source_roles, _test_pair, as_ref, compare_chains
-from .design import Design, Field
+from .design import Design, Field, Quad, Selector
 from .errors import WriteError
 from .values import iter_refs
 from .adapter import quad
@@ -40,6 +40,11 @@ def _evaluate(
     surviving=None,
 ):
     """Keep the comparison and its replacement evidence in the same resolved view."""
+    registration = members if isinstance(members, Quad) else None
+    if mode == "preview":
+        members = design.selection(project, members, at)
+    elif registration is not None:
+        raise WriteError("invalid_design")
     frame = dict(
         scope=project,
         cutoff=at,
@@ -48,6 +53,8 @@ def _evaluate(
         interpretation=interpretation,
         interpretation_version=version,
     )
+    if registration is not None:
+        frame["design"]["registration"] = as_ref(Selector(registration))
     kwargs = dict(
         project=project, option=option, members=frame["design"]["members"], mode=mode
     )
@@ -99,7 +106,55 @@ def _families(result):
     return out
 
 
-def _equivalent(left, right):
+def _below(design, project, at, address):
+    """Immediate work frames under §13.6. A sub option can inherit from either frame."""
+    mode, line = address
+    if mode == "base":
+        return []
+    if mode == "directed":
+        return [("base", None)]
+    declaration = design._lines[line].data
+    directed = [("directed", project)]
+    source = declaration["source"]
+    if source:
+        if design.standing(source, at) in ("open", "accepted"):
+            return [("option", source), *directed]
+        return directed
+    return [
+        ("option", parent) for parent in sorted(declaration["parents"])
+        if design.standing(parent, at) == "open"
+    ] or directed
+
+
+def _carriers(design, side, capture_at=None):
+    """A directive citing the exact proposed carriers adds support to the position."""
+    refs = frozenset(Selector(quad(r), r.get("property")) for r in side["origins"])
+    if len(refs) == 1:
+        return refs
+    ground = side["ground"]
+    field = Field(ground["item"], ground["source"], ground["property"])
+    controls, issued = set(), set()
+    for ref in refs:
+        if ref.prop is not None:
+            continue
+        event = design._account.get(ref.ref)
+        if event is None or event.op not in ("direct", "support"):
+            continue
+        for need in event.data.needs:
+            if need.field != field or not need.proposed.origins <= refs:
+                continue
+            controls.add(ref)
+            # At transfer to base the qualifying issued selector replaces
+            # the projected one. A later equal statement is still distinct.
+            if capture_at is not None:
+                state, evidence = design._evidence(event, need, capture_at)
+                if state == "captured":
+                    controls.update(need.proposed.origins)
+                    issued.update(evidence)
+    return (refs - controls) | issued
+
+
+def _equivalent(design, left, right, *, capture_at=None):
     """A changed path is trace evidence. Only changed endpoints own new work."""
 
     def material(row):
@@ -108,17 +163,22 @@ def _equivalent(left, right):
                 row["kind"],
                 row["comparison"],
                 row.get("headers"),
-                row.get("alternatives"),
                 [
-                    (s["ground"], s["role"], s["value"], s["origins"])
+                    (s["ground"], s["role"], s["value"], _carriers(design, s, capture_at))
                     for s in row["sides"]
                 ],
             )
         )
 
-    return bool(left and right) and sorted(map(material, left)) == sorted(
-        map(material, right)
-    )
+    def keys(rows):
+        return {material(v) for row in rows for v in row.get("alternatives", [row])}
+
+    return bool(left and right) and keys(left) == keys(right)
+
+
+def _relate(receiving, old):
+    link = (old["address"], old["begin"]["at"])
+    receiving["related"] = receiving.get("related", ()) + (link,)
 
 
 def _detection_basis(design, rows):
@@ -347,7 +407,11 @@ def incremental(
             )
 
         addresses = [("base", None), ("directed", project)]
-        for line in sorted(design._lines, key=lambda k: (len(design._parents(k)), k)):
+        # A sub option shares its source's parents, so depth alone is insufficient.
+        def line_order(line):
+            return len(design._parents(line)), bool(design._lines[line].data["source"]), line
+
+        for line in sorted(design._lines, key=line_order):
             declaration = design._lines[line]
             if (
                 declaration.at <= at
@@ -356,12 +420,6 @@ def incremental(
             ):
                 if design.standing(line, at) in ("open", "accepted"):
                     addresses.append(("option", line))
-        for tracked in (active, cleared):
-            for key in list(tracked):
-                address, family = key
-                if address not in addresses:
-                    relevant = _departure(design, address[1], at, batch)
-                    tracked.pop(key)["end"] = change(design.standing(address[1], at))
         views = {}
         for address in addresses:
             name, who = address
@@ -382,22 +440,12 @@ def incremental(
                 raise WriteError("incomplete_maintenance")
             current = _families(result)
             views[address] = current
-            if name == "option":
-                inherited = [
-                    views[("option", p)]
-                    for p in sorted(design._parents(who))
-                    if ("option", p) in views
-                ]
-                if not inherited:
-                    inherited = [views["directed", project]]
-                # A family already supplied by a parent keeps that work address.
-                lower = {}
-                for variant in inherited:
-                    for fam, pairs in variant.items():
-                        if fam not in lower or _equivalent(pairs, current.get(fam)):
-                            lower[fam] = pairs
-            else:
-                lower = views.get(("base", None), {}) if name == "directed" else {}
+            lower = {}
+            lower_addresses = _below(design, project, at, address)
+            for beneath in lower_addresses:
+                for fam, pairs in views[beneath].items():
+                    if fam not in lower or _equivalent(design, pairs, current.get(fam)):
+                        lower[fam] = pairs
             # A temporarily absent inherited finding matters even if the next
             # issued route is identical. Record the full interval of suppression.
             local = lower.keys() | {f for a, f in cleared if a == address}
@@ -462,7 +510,7 @@ def incremental(
                 key = address, family
                 old = active.get(key)
                 found = current.get(family, [])
-                shared = _equivalent(lower.get(family), found)
+                shared = _equivalent(design, lower.get(family), found)
                 limited = _uncertain(result, family)
                 prior = (
                     next(
@@ -476,8 +524,8 @@ def incremental(
                     if old
                     else []
                 )
-                if prior and withdrawing:
-                    prior = _families(previous_report()).get(family, prior)
+                if prior and (withdrawing or shared):
+                    prior = _families(previous_report()).get(family, [] if shared else prior)
                 relevant = _relevant(batch, address, found + prior + limited)
                 if not found or shared:
                     if old:
@@ -487,11 +535,19 @@ def incremental(
                                     dict(change("limited"), limitations=limited)
                                 )
                         else:
-                            why = (
-                                "handed_over"
-                                if shared
-                                else _ending(result, family, prior, relevant, previous_report)
-                            )
+                            # The current option view can already contain the
+                            # frozen commitment. Check the preceding carriers too.
+                            if shared and _equivalent(design, found, prior, capture_at=at):
+                                why = "handed_over"
+                                for beneath in lower_addresses:
+                                    receiving = active.get((beneath, family))
+                                    if (receiving and receiving["begin"]["at"] == at
+                                            and _equivalent(design, views[beneath].get(family), found)):
+                                        _relate(receiving, old)
+                            elif shared:
+                                why = "carry_ended"
+                            else:
+                                why = _ending(result, family, prior, relevant, previous_report)
                             old["end"] = change(why)
                             active.pop(key)
                     continue
@@ -527,6 +583,35 @@ def incremental(
                     old["changes"].append(
                         dict(change(cause), findings=found, limitations=limited)
                     )
+        # Taking the final element resolves a source before its option frame
+        # can be read. The conflict can still move to the new directed story.
+        directed = ("directed", project)
+        departing = {}
+        for tracked in (active, cleared):
+            for key in list(tracked):
+                address, family = key
+                if address in views:
+                    continue
+                old = tracked.pop(key)
+                line = address[1]
+                relevant = _departure(design, line, at, batch)
+                why = design.standing(line, at)
+                receiving = active.get((directed, family))
+                if (tracked is active and why == "resolved" and receiving
+                        and receiving["begin"]["at"] == at):
+                    found = views[directed][family]
+                    refs = {quad(r) for r in iter_refs(found) if r.get("@ref") == "assertion"}
+                    if any(e.op == "direct" and e.ref in refs
+                           and design._lines[e.data.line].data["source"] == line for e in relevant):
+                        if line not in departing:
+                            departing[line] = _families(report(
+                                design, project, at - 1, "option", option=line, method=method,
+                                interpretation=interpretation, version=version,
+                            ))
+                        if _equivalent(design, found, departing[line].get(family)):
+                            why = "handed_over"
+                            _relate(receiving, old)
+                old["end"] = change(why)
         if save is not None or stop is not None:
             checkpoint = tuple(history)
             if save is not None:

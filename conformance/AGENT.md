@@ -1,6 +1,14 @@
 # Attedra coordination assistant
 
-The 0.3.0 coordination assistant runs on the resolved design history. The local assistant needs Python and the repository. It uses no credentials or network service. The optional PostgreSQL proposal host is a separate application component.
+The coordination assistant runs on the resolved design history. The local assistant needs Python and the repository. It uses no credentials or network service. The optional PostgreSQL proposal host is a separate application component.
+
+### Reading the scope of an answer
+
+Ask “Which conflicts are there over finish and acoustic seal?” at the issued stage. The local planner checks nine pairs and reports Door 102 for finish and Door 105 for the acoustic seal. The answer names the frame, cutoff, perspective, subjects and properties. `question_scope` counts comparisons, exclusions, absent positions, evidence gaps and unresolved results. It also identifies requested properties without a comparable pair. A withdrawn statement counts as absent. For a union of properties, `data.coverage.by_property` preserves each evaluation separately.
+
+A completed read can still lack evidence. For example, Door 101 has a finish statement but no second finish to compare. A conflict question returns `complete=false` and `no_comparable_evidence` even when the evaluator reports `data.complete=true`. A direct value question can still return the recorded finish. A question mixing Door 101 with an unknown Door 999 requests clarification. These checks use a finite vocabulary. Verify the displayed filters for unfamiliar wording. See [scope regressions](test_question_scope.py).
+
+### Local commands
 
 Start at the repository root.
 

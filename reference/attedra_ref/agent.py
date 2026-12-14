@@ -351,7 +351,7 @@ class CoordinationAgent:
             stories.append(dict(story, matches_current_proof=bool(matches)))
         periods, reviews = [], []
         if self._perspective == "record":
-            from .chain_history import _equivalent, _families, periods as chain_periods
+            from .chain_history import _below, _equivalent, _families, periods as chain_periods
             if self._history is None:
                 self._history = list(d.history(self.project))
                 if self._scopes is None and self.scope == self.project:
@@ -361,12 +361,14 @@ class CoordinationAgent:
             address = d._address(self.project, spec["mode"], spec.get("option"))
             direct = d.work(t, spec["mode"], self.project, spec.get("option"))
             lower = set()
-            if address[0] in ("directed", "option"):
-                lower.add(("base", None))
-            if address[0] == "option":
-                lower.add(("directed", self.project))
-                lower.update(("option", parent) for parent in d._parents(address[1]))
+            pending = _below(d, self.project, t, address)
+            while pending:
+                candidate = pending.pop()
+                if candidate not in lower:
+                    lower.add(candidate)
+                    pending.extend(_below(d, self.project, t, candidate))
             current = None
+            inherited = {}
             for p in self._history:
                 if family is not None and p["unit"] != family:
                     continue
@@ -379,8 +381,15 @@ class CoordinationAgent:
                     # ownership. A second route alone cannot hide the owner.
                     if current is None:
                         current = _families(self._read(frame).chain_report())
-                    active = p["changes"][-1].get("findings", [])
-                    if _equivalent(active, current.get(p["unit"])):
+                    # An identical reissue need not create a detection. Compare
+                    # the actual carriers at this cutoff, keeping its original proof.
+                    owner = p["address"]
+                    if owner not in inherited:
+                        kind, line = owner
+                        alias = "option:" + line if kind == "option" else kind
+                        inherited[owner] = _families(self._read(self._frames[alias]).chain_report())
+                    active = inherited[owner].get(p["unit"])
+                    if _equivalent(d, active, current.get(p["unit"])):
                         periods.append(p)
             reviews = [d.exact(ref) for key, values in direct["reviews"].items()
                        if family is None or key == family for ref in values]

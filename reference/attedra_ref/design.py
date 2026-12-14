@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections import defaultdict
 from copy import copy, deepcopy
 from dataclasses import dataclass, replace
+from graphlib import CycleError, TopologicalSorter
 from itertools import combinations
 import json
 from typing import NamedTuple
@@ -22,6 +23,11 @@ class Quad(NamedTuple):
     context: str
     source: str
     option: str | None
+
+
+def _issue_key(ref, tick):
+    """The same communication issues all subjects and option lines together (§13.1)."""
+    return tick, ref.source, ref.context
 
 
 class Selector(NamedTuple):
@@ -114,7 +120,7 @@ class Design:
         self._events = {}
         self._account = {}
         self._lines = {}
-        self._order = {}
+        self._issue_links = {}
         self._maintain = maintain
         self._snapshots = {}
         self._periods = {}
@@ -175,6 +181,8 @@ class Design:
                 else:
                     self._account[t] = replace(original, at=e.data["effective"],
                                                data=e.data["values"] if original.op == "state" else original.data)
+        if e.after is not None or e.op == "correct":
+            self._index_order()
         if self._maintain:
             projects = {x.data["project"] for x in self._lines.values()}
             projects.update(x.data["project"] for x in self._events.values() if x.op == "review")
@@ -188,14 +196,52 @@ class Design:
         _require(isinstance(ref, Quad) and ref in self._account and self._account[ref].at <= at,
                  "unordered_origin")
 
-    def _follows(self, later, earlier):
-        """Return whether a whole issue follows another in the same tick."""
-        if later in self._order and earlier in self._order:
-            return self._order[later] > self._order[earlier]
-        while later is not None:
-            if later == earlier:
+    def _index_order(self):
+        """Retain exact witnesses for visibility checks, contract only across issues."""
+        links = defaultdict(list)
+        graph = TopologicalSorter()
+        for e in self._account.values():
+            if e.after is None or e.after not in self._account or self._account[e.after].at != e.at:
+                continue
+            later, earlier = _issue_key(e.ref, e.at), _issue_key(e.after, e.at)
+            if later != earlier:
+                graph.add(later, earlier)
+                links[later].append((earlier, e.ref, e.after))
+        # Two individually acyclic row chains can put entire issues in a cycle.
+        try:
+            graph.prepare()
+        except CycleError as exc:
+            raise WriteError("inconsistent_order") from exc
+        self._issue_links = dict(links)
+
+    def _follows(self, later, earlier, *, at=None, after=None):
+        """Equal-tick order, including a pending admission's own @after witness."""
+        if at is None:
+            event = self._account[later]
+            at, after = event.at, event.after
+        if earlier not in self._account or self._account[earlier].at != at:
+            return False
+        start, target = _issue_key(later, at), _issue_key(earlier, at)
+        if start == target:
+            # Different rows within one issuance have no implied internal order.
+            while after in self._account and _issue_key(after, self._account[after].at) == start:
+                if after == earlier:
+                    return True
+                after = self._account[after].after
+            return False
+        pending = [start]
+        if after in self._account and self._account[after].at == at:
+            pending.append(_issue_key(after, at))
+        seen = set()
+        while pending:
+            key = pending.pop()
+            if key == target:
                 return True
-            later = self._events[later].after
+            if key not in seen:
+                seen.add(key)
+                # A participant may lack a connecting issue in the middle.
+                pending.extend(prior for prior, q, anchor in self._issue_links.get(key, ())
+                               if q in self._account and anchor in self._account)
         return False
 
     def _precedes(self, earlier, later):
@@ -290,7 +336,11 @@ class Design:
             _require(e.op == "register" and e.at <= at, "unavailable_at_cutoff")
             _require(e.data[0] == project, "wrong_project")
             members = e.data[1]
-        chosen = frozenset(members)
+        try:
+            chosen = frozenset(members)
+        except TypeError as exc:
+            raise WriteError("invalid_design") from exc
+        _require(all(isinstance(name, str) and name for name in chosen), "invalid_design")
         groups = {}
         for name in sorted(chosen):
             d = self._line(name, at)
@@ -338,7 +388,7 @@ class Design:
             return None
         _require(len(positions) == 1, "ambiguous_connection")
         position, = positions
-        _require(all(self._account[o.ref].at < at or self._follows(after, o.ref)
+        _require(all(self._account[o.ref].at < at or self._follows(ref, o.ref, at=at, after=after)
                      for o in position.origins), "ambiguous_connection")
         return position.value
 
@@ -430,6 +480,11 @@ class Design:
                     if takes is None or sel in takes:
                         yield Field(e.ref.item, e.ref.source, k), Position("stated", v, frozenset([sel]), e.at)
 
+    def _maximal_positions(self, tied):
+        """Within one field and tick, a known predecessor cannot be current."""
+        return [p for p in tied if not any(self._follows(y.ref, x.ref)
+                for q in tied if p is not q for x in p.origins for y in q.origins)]
+
     def _local(self, name, at):
         rows = defaultdict(list)
         for f, pos in self._events_for(name, at):
@@ -465,20 +520,19 @@ class Design:
                         inherited = self._compose(p.at, self._parents(name)).get(f, ())
                         if len(inherited) != 1 or t not in inherited[0].origins:
                             continue
-                    # If the target tied with another possible carrier, the
-                    # other issue could still be current after this act.
+                    # Only issues that could win the original tie survive as
+                    # alternatives. A withdrawal never revives their predecessors.
                     withdrawn[t.ref] = p
-                    alternatives[act] = [q for q in positions if q.state != "withdrawn"
-                                         and q.at == self._account[t.ref].at < p.at
-                                         and any(o.ref != t.ref and not self._precedes(o.ref, t.ref)
-                                                 for o in q.origins)]
+                    tied = [q for q in positions if q.state != "withdrawn"
+                            and q.at == self._account[t.ref].at < p.at]
+                    alternatives[act] = [q for q in self._maximal_positions(tied)
+                                         if all(o.ref != t.ref for o in q.origins)]
                 valid.append(p)
             if valid:
                 last = max(p.at for p in valid)
                 active = [p for p in valid if p.at == last and (not f.prop or p.state != "removed")]
                 if len(active) > 1:
-                    active = [p for p in active if not any(self._follows(y.ref, x.ref)
-                              for q in active if p is not q for x in p.origins for y in q.origins)]
+                    active = self._maximal_positions(active)
                 if alternatives:
                     # A second withdrawal of a different tied carrier cannot
                     # revive the first. Keep the act for each possible winner.
@@ -743,7 +797,8 @@ class Design:
             changes[dest] = p
         return deepcopy(changes)
 
-    def direct(self, ref, at, line, *, by=None, requires=None, after=None, expectations=None):
+    def direct(self, ref, at, line, *, by=None, requires=None, after=None, expectations=None,
+               _resolved_units=None):
         """Validate and freeze the complete difference in one insertion.
 
         Optional 'requires' is the reviewed difference for optimistic validation.
@@ -795,7 +850,8 @@ class Design:
                 _require(unit.ref != ref and unit.ref not in self._events, "occupied")
         needs = []
         for f, p in sorted(changes.items(), key=lambda pair: repr(pair[0])):
-            _require(p.at < at or all(self._account[o.ref].at < at or self._follows(after, o.ref)
+            _require(p.at < at or all(self._account[o.ref].at < at
+                                      or self._follows(ref, o.ref, at=at, after=after)
                                       for o in p.origins), "unordered_origin")
             # Only a live outstanding duty can be shared. Each directive still
             # checks freshness against its own effective time on every read.
@@ -806,7 +862,11 @@ class Design:
                 unit = expectations[f]
                 # An explicit target can be shared only during the same continuous
                 # outstanding period. A later demand must have a new identity.
-                used = any(unit in units.values() for units in self._bound_units.values())
+                if _resolved_units and unit in _resolved_units:
+                    unit = _resolved_units[unit]
+                    used = True
+                else:
+                    used = any(unit in units.values() for units in self._bound_units.values())
                 _require(not used or unit in shared, "inactive_expectation")
             else:
                 _require(len(shared) <= 1, "ambiguous_support")
@@ -1048,7 +1108,10 @@ class Design:
             self._line(option, at)
             start = max(start, self._lines[option].at)
         if mode == "preview":
-            for name in self.selection(project, members, at):
+            # Resolve a registration at the requested cutoff. The earlier
+            # design can already answer the request before the set was named.
+            members = self.selection(project, members, at)
+            for name in members:
                 start = max(start, self._lines[name].at)
         ticks = sorted({start} | {x.at for x in self._through(at) if x.at >= start})
         for t in ticks:
@@ -1117,7 +1180,8 @@ class Design:
         if original.op == "direct":
             self._line(original.data.line, corrected)
             _require(all(n.proposed.at < corrected or n.proposed.at == corrected
-                         and all(self._follows(original.after, o.ref) for o in n.proposed.origins)
+                         and all(self._follows(target, o.ref, at=corrected, after=original.after)
+                                 for o in n.proposed.origins)
                          for n in original.data.needs), "unordered_origin")
             _require(not any(e.data == target and e.at < corrected for e in self._through(at, "cancel")),
                      "invalid_correction")
@@ -1309,6 +1373,10 @@ class Design:
         rows = self.read(at, **frame)
         uncertain = {o.ref for candidates in rows.values() if len(candidates) > 1
                      for p in candidates for o in p.origins}
+        # A later withdrawal competes at the original carrier's tick. Its
+        # applicability depends on which issue won that earlier tie.
+        uncertain.update({self._account[q].data.ref for q in uncertain
+                          if q in self._account and self._account[q].op == "withdraw"})
         groups = defaultdict(lambda: defaultdict(list))
         for e in self._through(at, "state", "connection", "withdraw"):
             groups[e.at, e.ref.source][e.ref.context].append(e.ref)
@@ -1320,26 +1388,35 @@ class Design:
                 tied.append(sorted(chosen, key=repr))
         candidates = []
 
-        def visit(index, remaining, order):
+        def visit(view, index, remaining, order):
             if len(candidates) > limit:
                 return
             if not remaining:
                 if index == len(tied):
-                    view = copy(self)
-                    view._order = {q: n for n, issue in enumerate(order) for q in issue}
                     positions = view.read(at, **frame)
                     candidates.append(dict(order=tuple(q for issue in order for q in issue),
                                            positions=positions, findings=self.compare(positions)))
                     return
-                visit(index + 1, tied[index], order)
+                visit(view, index + 1, tied[index], order)
                 return
             for issue in remaining:
                 others = [x for x in remaining if x != issue]
-                if any(self._follows(q, earlier) for q in issue for other in others for earlier in other):
+                first = issue[0]
+                if any(view._follows(first, other[0]) for other in others):
                     continue
-                visit(index, others, order + [issue])
+                # The chosen issue precedes every remaining issue in this group.
+                # Carry that ordering into the next source too: an explicit
+                # cross-source edge may rule out one of its permutations.
+                branch = copy(view)
+                links = branch._issue_links = view._issue_links.copy()
+                tick = self._account[first].at
+                for other in others:
+                    key = _issue_key(other[0], tick)
+                    witness = (_issue_key(first, tick), other[0], first)
+                    links[key] = [*links.get(key, ()), witness]
+                visit(branch, index, others, order + [issue])
 
-        visit(0, [], [])
+        visit(self, 0, [], [])
         if not candidates or len(candidates) > limit:
             return dict(limitation="order_limit" if candidates else "inconsistent_order",
                         records=tuple(sorted(uncertain, key=repr)), frame=deepcopy(frame))

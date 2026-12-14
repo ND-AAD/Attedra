@@ -379,7 +379,7 @@ class NativeTests(unittest.TestCase):
         self.s.declare(Quad("A", "declare", "owner", None), 0, "P", "set")
         self.s.connection(Quad("membership", "study", "plan", "A"), 1, "P", "door")
         record = native._record
-        with patch.object(native, "_record", lambda event, design: record(event, None)):
+        with patch.object(native, "_record", lambda event, design, **kw: record(event, None)):
             self.s.direct(DIRECTIVE, 6, "A")
         archive, sha = export_archive(self.db)
         other = self.scratch()

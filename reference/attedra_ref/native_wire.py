@@ -108,7 +108,7 @@ def directive(a, q, at, body):
         by[f] = ident(binding["by"])
     changes = d._difference(line, at, by, admission=True, binding_origins=binding_origins)
     targets = unique(body["@targets"], selector)
-    check(all(t.prop is None and t.ref.option is None for t in targets))
+    check(all(t.ref.option is None for t in targets))
     remaining = set(changes)
     used = set()
     expectations = {}
@@ -131,12 +131,18 @@ def directive(a, q, at, body):
                 and (t.ref.item, t.ref.source, t.prop) == (f.item, f.source, f.prop)
             )
             rec = a.rows.get(t.ref)
+            if rec and rec[2] and rec[2]["op"] == "expectation":
+                admitted_at = rec[2]["at"]
+            else:
+                # Only a genuine generated selector from a verified directive
+                # can stand in for an explicitly submitted expectation.
+                internal = a.resolved_units.get(t)
+                check(rec and a.published_units.get(internal) == t, "unresolved_expectation")
+                # O51 permits independent project supports of the same duty.
+                # Design.direct checks the adopting line's project and liveness.
+                admitted_at = d._account[internal.ref].at
             check(
-                rec and rec[2] and rec[2]["op"] == "expectation",
-                "unresolved_expectation",
-            )
-            check(
-                rec[2]["at"] <= at
+                admitted_at <= at
                 and (
                     rec[1] is None
                     if f.prop is None
@@ -152,13 +158,20 @@ def directive(a, q, at, body):
         not remaining and {t.ref for t in used} == {t.ref for t in targets},
         "incomplete_directive",
     )
-    for t in targets:
-        value = a.rows[t.ref][1]
-        check(
-            {s.prop for s in used if s.ref == t.ref}
-            == ({None} if value is None else set(value)),
-            "incomplete_directive",
-        )
+    partial = set()
+    for ref in {t.ref for t in targets}:
+        value = a.rows[ref][1]
+        whole = {None} if value is None else set(value)
+        listed = {t.prop for t in targets if t.ref == ref}
+        required = {s.prop for s in used if s.ref == ref}
+        check(required == (whole if listed == {None} else listed), "incomplete_directive")
+        if required != whole:
+            partial.update(Selector(ref, p) for p in required)
+    if partial:
+        # A new expectation must account for the entire row. Only reuse
+        # can select a subset. Design.direct also checks each unit is live.
+        bound = {s for units in d._bound_units.values() for s in units.values()}
+        check(partial <= bound, "incomplete_directive")
     return "direct", (line,), dict(by=by, requires=changes, expectations=expectations)
 
 

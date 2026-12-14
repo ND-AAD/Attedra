@@ -15,7 +15,7 @@ from itertools import combinations
 from typing import NamedTuple
 
 from . import chain_oracle
-from .design import Field, Position, Selector, _typed
+from .design import Field, Position, Selector, _issue_key, _typed
 from .errors import WriteError
 from .native_codec import pack, unpack
 from .values import check_numbers, number_in_range
@@ -1209,9 +1209,7 @@ def _candidates(rows, after, issue_ticks, withdrawals):
     ticks = {o.ref: p.at for _, ps in tied for p in ps for o in p.origins}
     ticks.update((o.ref, p.at) for p in shared.values() for o in p.origins)
     ticks.update(issue_ticks)
-    issues = {
-        ref: (tick, ref.source, ref.context, ref.option) for ref, tick in ticks.items()
-    }
+    issues = {ref: _issue_key(ref, tick) for ref, tick in ticks.items()}
     if not _acyclic(after):
         return
     # An explicit order between two distinct rows of one issue is internal

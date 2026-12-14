@@ -164,6 +164,21 @@ class IndexTests(unittest.TestCase):
             self.assertEqual((row["ref"], row["earliest"]), (ref, 3))
         self.assertFalse(any(self.s.audit().values()))
 
+    def test_prior_version_cache_cannot_seed_new_periods(self):
+        # Produce an internally consistent v4 cache, including a valid digest.
+        with patch.object(maintenance, "VERSION", 4):
+            self.seed()
+            self.assertFalse(any(self.s.audit().values()))
+        with psycopg.connect(self.dsn) as conn:
+            fresh = NativeSession(conn)
+            self.assertIn(("P", "checkpoint"), fresh.audit()["differences"])
+            fresh.state(q("door", "spec", 3), 3, {"seal": False})
+            info = fresh.last_maintenance
+            self.assertEqual(0, info["isolated_skipped"])
+            for kind in maintenance.KINDS:
+                self.assertEqual("full", info["projects"]["P"][kind]["strategy"])
+            self.assertFalse(any(fresh.audit().values()))
+
     def test_swapped_valid_caches_are_refused(self):
         self.seed()
         self.s.connection(q("elsewhere", "scope", 3), 3, "Q", "elsewhere", True)
