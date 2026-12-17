@@ -6,7 +6,7 @@
 
 The milestones below describe a proposed order for the repository. The [specification](Attedra_Specification.md) and [design options](Design_Options.md) are versioned independently. A milestone for an application, experiment or implementation does not automatically change the standard.
 
-## 0.3.4.dev1 · Reference development build
+## 0.3.4 · Released
 
 A reader can start with a structured history, compare issued and proposed designs, trace a disagreement through linked sources and check which requirements have been captured. This build adds review of carried findings, preserves issue-specific unit evidence and implements the pair-state and hand-over decisions in the draft. The [North Quay example](examples/north-quay.html) and [verification report](CONFORMANCE.md) describe the tested behavior.
 

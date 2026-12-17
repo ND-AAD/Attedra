@@ -1,10 +1,10 @@
 # Draft comparisons across reference versions
 
-**14 December 2026** · [Amendments](README.md) · [§14 Chained assertions](Chained_Assertions.md) · [0.3.3 results](reference-0.3.3.json) · [0.3.4.dev1 results](reference-0.3.4.dev1.json)
+**17 December 2026** · [Amendments](README.md) · [§14 Chained assertions](Chained_Assertions.md) · [0.3.3 results](reference-0.3.3.json) · [0.3.4 results](reference-0.3.4.json)
 
 **All eleven selected observations now match, up from four in 0.3.3.** The probes, expectations and case inventory are unchanged. This small set deliberately concentrates on unsettled behavior. It cannot establish full conformance or agreement between independent implementations. See the [verification report](../../CONFORMANCE.md) for the separate regression suites.
 
-## Changes in 0.3.4.dev1
+## Changes in 0.3.4
 
 | Case | Observation after the fix | Additional checks |
 |---|---|---|
@@ -39,7 +39,7 @@ A match is limited to the observations in the JSON file. Negative variants, comp
 
 ## Reproduce
 
-Run from the repository root with Python 3.12 and the reference dependencies. To reproduce the saved observations use the 0.3.3 source from commit `bb4e8792ea432ff9d49a412802faf99af96033ee` and this draft. For another checkout, point `PYTHONPATH` at its `reference` directory. Neither command needs a running server, network or model.
+Run from the repository root with Python 3.12 and the reference dependencies. Use the 0.3.4 checkout for the current results. To reproduce the baseline, use this draft with the 0.3.3 source from commit `bb4e8792ea432ff9d49a412802faf99af96033ee`. For another checkout, point `PYTHONPATH` at its `reference` directory. Neither command needs a running server, network or model.
 
 ```sh
 python3 -B specification/0.3.0-draft/check_derivation.py
@@ -48,7 +48,7 @@ PYTHONPATH=reference python3 -B specification/0.3.0-draft/compare.py
 
 The [static checker](check_derivation.py) reads C01 and the role table from the draft. It verified two sides, three hops, eight Assertion selectors, scope changes, all nine role combinations and paths up to 1,001 hops. A queue and a recursive SQLite query agreed on 200 seeded graphs in both input orders. Both begin with resolved inputs. This check cannot establish which temporal history is feasible.
 
-The [comparison runner](compare.py) prints JSON with expected and observed values. Exit 0 means all eleven matched, as on 0.3.4.dev1. Exit 1 means at least one differed, as it does on 0.3.3. Exit 2 identifies an incomplete run detected by the runner. The saved results are evidence from one execution. They never select which differences to ignore.
+The [comparison runner](compare.py) prints JSON with expected and observed values. Exit 0 means all eleven matched, as on 0.3.4. Exit 1 means at least one differed, as it does on 0.3.3. Exit 2 identifies an incomplete run detected by the runner. The saved results are evidence from one execution. They never select which differences to ignore.
 
 ## Next independent test
 

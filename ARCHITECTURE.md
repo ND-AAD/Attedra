@@ -4,7 +4,7 @@
 
 The design goal is a reliable handoff. One application records a decision. A second application, or an agent starting a new task, can establish which parts were carried out and cite the evidence for each answer. The project record has to survive a change of software, model or team.
 
-This guide describes the **0.3.4.dev1 reference implementation** and identifies the parts of that goal still under investigation. The **0.2.0 specification** defines the common contract.
+This guide describes the **0.3.4 reference implementation** and identifies the parts of that goal still under investigation. The **0.2.0 specification** defines the common contract.
 
 ## What belongs where
 

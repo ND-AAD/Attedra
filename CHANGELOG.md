@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.4.dev1 · Development
+## 0.3.4 · 17 December 2026
 
 - Capture a required connection or disconnection at adoption when earlier evidence proves the pair was already in that state. Retain the issuer, act time and any uncertainty. Hand over an equivalent final sub-option conflict with its predecessor.
 - Preserve the format of incoming quads. Use the [explicit 0.3.0 envelope](conformance/NATIVE.md#rule-admission-and-replay) to submit an executable chain rule. Older unmarked wire receipts that automatically promoted rules require reconciliation.

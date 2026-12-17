@@ -6,7 +6,7 @@ A team approves a change to Door 105. The hardware schedule is revised. The door
 
 [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Specification](Attedra_Specification.md) · [Design options](Design_Options.md) · [Verification](CONFORMANCE.md)
 
-**Reference development build 0.3.4.dev1 · 14 December 2026.** The seven previously failing [draft comparisons](specification/0.3.0-draft/Comparison.md) now match. Imported chain rules require [explicit format selection](conformance/NATIVE.md#rule-admission-and-replay). The published specification remains at 0.2.0 while [0.3.0](specification/0.3.0-draft/README.md) is under review. See the [changelog](CHANGELOG.md) and [upgrade and rollback instructions](conformance/MAINTENANCE.md#verification-failure-and-rollback) before trying an existing account.
+**Reference release 0.3.4 · 17 December 2026.** The seven previously failing [draft comparisons](specification/0.3.0-draft/Comparison.md) now match. Imported chain rules require [explicit format selection](conformance/NATIVE.md#rule-admission-and-replay). The published specification remains at 0.2.0 while [0.3.0](specification/0.3.0-draft/README.md) is under review. See the [changelog](CHANGELOG.md) and [upgrade and rollback instructions](conformance/MAINTENANCE.md#verification-failure-and-rollback) before trying an existing account.
 
 ## Follow one decision
 
